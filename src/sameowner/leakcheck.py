@@ -1,7 +1,8 @@
 """Prove that no row knows the future.
 
 For each cut-off date, rebuild every table as if later archives did not exist, then compare with the full
-build. Every row dated on or before the cut-off must be identical, values and identifiers included.
+build. Every row dated on or before the cut-off must be identical, values and identifiers included. The
+hand-made columns of the spreadsheet rival, computed from both builds, must be identical too.
 """
 
 from __future__ import annotations
@@ -12,10 +13,10 @@ from pathlib import Path
 
 import pandas as pd
 
+from . import flat
 from .build import build
 
-# Training, validation and test dates of the task, 180 days apart.
-CUTS = ["2024-06-06", "2024-12-03", "2025-06-01", "2025-11-28", "2026-06-05"]
+CUTS = [*flat.TRAIN, flat.VALIDATION, flat.TEST]
 
 
 def date_column(df: pd.DataFrame) -> str:
@@ -44,12 +45,24 @@ def differences(full: dict[str, pd.DataFrame], past: dict[str, pd.DataFrame], cu
     return bad
 
 
+def feature_differences(full: dict[str, pd.DataFrame], past: dict[str, pd.DataFrame], cut: str) -> dict[str, str]:
+    """The label is left out: it is the future, and the truncated build cannot know it."""
+    a, b = (flat.features(flat.connect(t), cut, allow_test=True).drop(columns="new_fine") for t in (full, past))
+    try:
+        pd.testing.assert_frame_equal(a, b, check_dtype=False, check_categorical=False, rtol=1e-9)
+    except AssertionError as exc:
+        return {"hand-made columns": " ".join(str(exc).split())[:300]}
+    return {}
+
+
 def check(history: Path, cuts: list[str], builder: Callable = build) -> dict[str, dict[str, str]]:
     full = builder(history)
     result = {}
     for cut in cuts:
         past = builder(history, cut)
         result[cut] = differences(full, past, cut)
+        if "home_quarters" in past and (full["home_quarters"].public_date <= cut).any():
+            result[cut] |= feature_differences(full, past, cut)
         rows = {k: len(v) for k, v in past.items() if not k.startswith("_")}
         print(f"{cut}: {'OK' if not result[cut] else result[cut]}  rows compared: {sum(rows.values()):,} {rows}", flush=True)
     return result

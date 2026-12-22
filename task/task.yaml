@@ -17,7 +17,7 @@ query: |
         AND f.public_date <= timestamp + INTERVAL '{timedelta}'
     ) AS INTEGER) AS new_fine
   FROM timestamp_df, homes h
-  WHERE timestamp >= TIMESTAMP '2024-05-01'
+  WHERE timestamp >= TIMESTAMP '2022-12-01'
     AND h.first_public <= timestamp
     AND EXISTS (
       SELECT 1 FROM home_quarters q

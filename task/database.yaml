@@ -14,12 +14,18 @@ inspection_problems:
   path: inspection_problems.parquet
   fkeys: {home_id: homes}
   columns: [home_id, public_date, severity, is_complaint, days_to_public]
+# Problems of severity G or worse, on their own so that "how long ago" and "how many" stay visible.
+serious_problems:
+  time_col: public_date
+  path: serious_problems.parquet
+  fkeys: {home_id: homes}
+  columns: [home_id, public_date, severity, is_complaint, days_to_public, inspected_date]
 fines:
   pkey: fine_id
   time_col: public_date
   path: fines.parquet
   fkeys: {home_id: homes}
-  columns: [fine_id, home_id, public_date, amount, is_fine, days_to_public]
+  columns: [fine_id, home_id, public_date, amount, is_fine, days_to_public, inspected_date]
 owners:
   pkey: owner_id
   time_col: first_public
