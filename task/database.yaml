@@ -1,0 +1,38 @@
+# Every table is dated by the first monthly CMS file that shows the row.
+homes:
+  pkey: home_id
+  time_col: first_public
+  path: homes.parquet
+  columns: [home_id, first_public, state, profit_type]
+home_quarters:
+  time_col: public_date
+  path: home_quarters.parquet
+  fkeys: {home_id: homes}
+  columns: [home_id, public_date, overall_stars, inspection_stars, staffing_stars, quality_stars, beds, residents, nurse_hours, rn_hours, nurse_turnover]
+inspection_problems:
+  time_col: public_date
+  path: inspection_problems.parquet
+  fkeys: {home_id: homes}
+  columns: [home_id, public_date, severity, is_complaint, days_to_public]
+fines:
+  pkey: fine_id
+  time_col: public_date
+  path: fines.parquet
+  fkeys: {home_id: homes}
+  columns: [fine_id, home_id, public_date, amount, is_fine, days_to_public]
+owners:
+  pkey: owner_id
+  time_col: first_public
+  path: owners.parquet
+  columns: [owner_id, first_public, is_company]
+owner_links:
+  time_col: public_date
+  path: owner_links.parquet
+  fkeys: {home_id: homes, owner_id: owners}
+  columns: [home_id, owner_id, public_date, percent, is_direct]
+# Each fine copied to the owners its home had on the day it became public.
+owner_fines:
+  time_col: public_date
+  path: owner_fines.parquet
+  fkeys: {owner_id: owners}
+  columns: [owner_id, public_date, amount, is_fine]

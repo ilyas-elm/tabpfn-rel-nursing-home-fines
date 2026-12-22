@@ -1,0 +1,27 @@
+database: database.yaml
+entity_table: homes
+entity_col: home_id
+time_col: timestamp
+target_col: new_fine
+task_type: binary_classification
+timedelta: 180 days
+num_eval_timestamps: 1
+val_timestamp: '2025-11-28'
+test_timestamp: '2026-06-05'
+query: |
+  SELECT timestamp, h.home_id,
+    CAST(EXISTS (
+      SELECT 1 FROM fines f
+      WHERE f.home_id = h.home_id AND f.is_fine = 1
+        AND f.public_date > timestamp
+        AND f.public_date <= timestamp + INTERVAL '{timedelta}'
+    ) AS INTEGER) AS new_fine
+  FROM timestamp_df, homes h
+  WHERE timestamp >= TIMESTAMP '2024-05-01'
+    AND h.first_public <= timestamp
+    AND EXISTS (
+      SELECT 1 FROM home_quarters q
+      WHERE q.home_id = h.home_id
+        AND q.public_date > timestamp - INTERVAL '200 days'
+        AND q.public_date <= timestamp
+    )
