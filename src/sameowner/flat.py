@@ -38,7 +38,11 @@ def connect(tables: Path | dict[str, pd.DataFrame]) -> duckdb.DuckDBPyConnection
 
 
 def _sisters(con, group: str, key: str, months: str) -> str:
-    """Summary of the other homes sharing an owner (or chain), as of the date."""
+    """Summary of the other homes sharing an owner (or chain), as of the date.
+
+    Averages of decimals are taken in a fixed order: summed in parallel, their last digit changes from run to run,
+    which is enough to change a tree.
+    """
     con.execute(f"""
         CREATE OR REPLACE TEMP TABLE members AS SELECT DISTINCT home_id, {key} AS g FROM {months}
         WHERE public_date = (SELECT max(public_date) FROM {months} WHERE public_date <= (SELECT t FROM day));
@@ -56,8 +60,8 @@ def _sisters(con, group: str, key: str, months: str) -> str:
                avg(least(s.days_since_fine, 1500)) AS {group}mean_days_since_fine, min(s.days_since_fine) AS {group}days_since_last_fine,
                avg((s.pending_severe > 0)::INT) AS {group}share_pending_severe, avg(s.severe_1y) AS {group}mean_severe_1y,
                avg(s.overall_stars) AS {group}mean_stars, avg(s.inspection_stars) AS {group}mean_inspection_stars,
-               avg(s.nurse_hours) AS {group}mean_nurse_hours, avg(s.nurse_turnover) AS {group}mean_turnover,
-               avg((s.fines_1y > 0)::INT - s.state_rate) AS {group}excess_fined_1y
+               avg(s.nurse_hours ORDER BY s.nurse_hours) AS {group}mean_nurse_hours, avg(s.nurse_turnover ORDER BY s.nurse_turnover) AS {group}mean_turnover,
+               avg((s.fines_1y > 0)::INT - s.state_rate ORDER BY (s.fines_1y > 0)::INT - s.state_rate) AS {group}excess_fined_1y
         FROM pairs p JOIN record s ON s.home_id = p.sister JOIN record me ON me.home_id = p.home_id GROUP BY p.home_id"""
 
 
