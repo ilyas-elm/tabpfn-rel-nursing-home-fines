@@ -42,3 +42,18 @@ owner_fines:
   path: owner_fines.parquet
   fkeys: {owner_id: owners}
   columns: [owner_id, public_date, amount, is_fine]
+chains:
+  pkey: chain_id
+  time_col: first_public
+  path: chains.parquet
+  columns: [chain_id, first_public]
+chain_links:
+  time_col: public_date
+  path: chain_links.parquet
+  fkeys: {home_id: homes, chain_id: chains}
+  columns: [home_id, chain_id, public_date]
+chain_fines:
+  time_col: public_date
+  path: chain_fines.parquet
+  fkeys: {chain_id: chains}
+  columns: [chain_id, public_date, amount, is_fine]

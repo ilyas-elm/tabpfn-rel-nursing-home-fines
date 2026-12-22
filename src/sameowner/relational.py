@@ -1,86 +1,200 @@
-"""TabPFN-Rel on the linked tables, with or without the links between homes.
+"""TabPFN-Rel on the linked tables, whole or with one table removed, with or without each home's latest values.
 
-Everything here scores an earlier date: the package's inner split freezes the database on that day, so
-nothing published later, and no test label, can reach the model.
+`predict_earlier` scores an earlier date: the package's inner split freezes the database on that day, so nothing
+published later, and no test label, can reach the model. `predict_final` follows the package's final fit instead: learn
+from every date before the scored one, with the database frozen on the scored day.
 """
 
 from __future__ import annotations
 
+import hashlib
+import os
 from pathlib import Path
 
 import pandas as pd
 import yaml
 
-from .flat import TEST, VALIDATION
+from . import flat
 
 MODEL = "tabpfn-rel-client-2026-12-01"
-WITHOUT = {
-    "with owners": [],
-    "owners without fines": ["owner_fines"],
-    "without owners": ["owners", "owner_links", "owner_fines"],
+# Tables cut in each variant. "history" is the package's own table of each home's past answers, which are past fines.
+CUTS = {
+    "all tables": [],
+    "no inspections": ["inspection_problems", "serious_problems"],
+    "no own fines": ["fines", "history"],
+    "no quarterly ratings": ["home_quarters"],
+    "no chains": ["chains", "chain_links", "chain_fines"],
+    "no owners": ["owners", "owner_links", "owner_fines"],
+    "no other homes": ["chains", "chain_links", "chain_fines", "owners", "owner_links", "owner_fines"],
+    "no fines anywhere": ["fines", "history", "owner_fines", "chain_fines"],
+}
+# Latest values that come from a table and leave with it.
+LATEST_FROM = {
+    "home_quarters": "latest_rating_",
+    "fines": "latest_fine_",
+    "inspection_problems": "latest_inspection_",
+    "serious_problems": "latest_serious_",
 }
 
 
-def write_variant(variant: str, day: str, task_dir: Path, work: Path) -> Path:
-    """Copy the task files, leaving out the tables this variant must not see, to score the given day."""
-    if day >= TEST:
-        raise PermissionError(f"{day} is the final test date; it is scored once, by the final run")
-    database = yaml.safe_load((task_dir / "database.yaml").read_text())
-    for name in WITHOUT[variant]:
-        del database[name]
-    task = yaml.safe_load((task_dir / "task.yaml").read_text()) | {"val_timestamp": day}
-    folder = work / day / variant.replace(" ", "_")
+def write_task(folder: Path, dates: dict[str, str], task_dir: Path = Path("task")) -> Path:
+    task = yaml.safe_load((task_dir / "task.yaml").read_text()) | dates
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / "database.yaml").write_text(yaml.safe_dump(database, sort_keys=False))
-    (folder / "task.yaml").write_text(yaml.safe_dump(task, sort_keys=False))
+    for name, text in [
+        ("database.yaml", (task_dir / "database.yaml").read_text()),
+        ("task.yaml", yaml.safe_dump(task, sort_keys=False)),
+    ]:
+        draft = folder / f"{name}.{os.getpid()}"
+        draft.write_text(text)
+        draft.replace(folder / name)  # in one step, so that two runs side by side never read half a file
     return folder / "task.yaml"
 
 
-def validation_split(variant: str, tables: Path, day: str = VALIDATION, task_dir: Path = Path("task"), work: Path = Path("data/rel")):
-    from tabpfn_rel import PredictiveContext
+def data_version(tables: Path) -> str:
+    """A fingerprint of the tables' content. Without it the package would reuse stored features after a rebuild."""
+    digest = hashlib.blake2s(digest_size=8)
+    for path in sorted(tables.glob("[a-z]*.parquet")):
+        digest.update(path.name.encode() + path.read_bytes())
+    return digest.hexdigest()
 
-    context = PredictiveContext.from_yaml(write_variant(variant, day, task_dir, work), data_dir=tables)
-    return context, context._source.inner_split()
 
-
-def home_ids(context, labels: pd.DataFrame) -> pd.Series:
+def home_ids(context, rows: pd.DataFrame) -> pd.Series:
     """The package renumbers homes; give each row its CMS number back."""
     numbers = context._source._dataset.pkey_maps["homes"]
-    return labels.home_id.map(pd.Series(numbers.index, index=numbers.to_numpy())).reset_index(drop=True)
+    return rows.home_id.map(pd.Series(numbers.index, index=numbers.to_numpy())).reset_index(drop=True)
 
 
-def make_model(context, cache: Path, **overrides):
+def cut_tables(db, names: list[str]):
+    """The database without these tables. The answers were computed before, so they do not change."""
+    return type(db)({name: table for name, table in db.table_dict.items() if name not in names})
+
+
+def make_model(context, con, variant: str, latest: bool, cache: Path, phase: str = "inner"):
+    """The hosted recipe, untouched, plus the two things this comparison needs: table cuts and latest values."""
     from relarena_core.cache import resolve_cache_config
     from relarena_core.discovery import discover_models
     from relarena_core.registry import registry
 
     discover_models(refresh=False)
-    config = dict(registry.search_space(MODEL).default_overrides) | overrides
-    return registry.get(MODEL)(config, cache=resolve_cache_config(cache, on_miss="fill"),
-                               run_identity=context._identity.for_phase("inner"))
+    cuts = CUTS[variant]
+    dropped = tuple(LATEST_FROM[name] for name in cuts if name in LATEST_FROM)
+
+    class Model(registry.get(MODEL)):
+        def _dfs(self, task, db, table):
+            if "history" in cuts:
+                self._history_table = None
+            features = super()._dfs(task, db, table)
+            if not latest:
+                return features
+            rows = pd.DataFrame(
+                {
+                    "home_id": home_ids(context, table.df),
+                    "day": table.df[task.time_col].astype(str).str[:10].to_numpy(),
+                }
+            )
+            parts = [flat.latest_values(con, day).assign(day=day) for day in rows.day.unique()]
+            extra = rows.merge(
+                pd.concat(parts), how="left", on=["home_id", "day"], validate="1:1", indicator=True
+            )
+            if len(features) != len(extra) or (extra._merge != "both").any():
+                raise ValueError("Some homes were not matched to their latest values")
+            extra = extra[
+                [c for c in extra if c.startswith("latest_") and not (dropped and c.startswith(dropped))]
+            ]
+            return pd.concat([features, extra.astype("float64").set_axis(features.index)], axis=1)
+
+    config = dict(registry.search_space(MODEL).default_overrides)
+    folder = cache / variant.replace(
+        " ", "_"
+    )  # one feature cache per variant, so that none can read another's
+    return Model(
+        config,
+        cache=resolve_cache_config(folder, on_miss="fill"),
+        run_identity=context._identity.for_phase(phase),
+    )
 
 
-def validation_features(variant: str, tables: Path, day: str = VALIDATION, cache: Path = Path("data/rel/cache")) -> dict[str, pd.DataFrame]:
-    """The flat frames TabPFN-Rel builds from the links. Runs on this machine, needs no token."""
+def earlier(day: str, tables: Path, work: Path = Path("data/rel")):
+    from tabpfn_rel import PredictiveContext
+
+    if day >= flat.TEST:
+        raise PermissionError(f"{day} is the final test date; it is scored once, by the final run")
+    context = PredictiveContext.from_yaml(
+        write_task(work / day, {"val_timestamp": day}), data_dir=tables, data_version=data_version(tables)
+    )
+    return context, context._source.inner_split()
+
+
+def features_earlier(
+    day: str, variant: str, latest: bool, tables: Path, cache: Path = Path("data/rel/cache")
+) -> dict[str, pd.DataFrame]:
+    """The columns the model would receive. Runs on this machine and needs no token."""
     from tabpfn_rel.features import FeaturePipeline
 
-    context, split = validation_split(variant, tables, day)
-    model = make_model(context, cache)
+    context, split = earlier(day, tables)
+    model, db = (
+        make_model(context, flat.connect(tables), variant, latest, cache),
+        cut_tables(split.db_state, CUTS[variant]),
+    )
     model._depth, model._history_table = int(model.config["max_depth"]), split.train_table
     pipeline = FeaturePipeline(model.config)
-    train = pipeline.fit_transform(model._dfs(context.task, split.db_state, split.train_table), context.task, split.train_table, split.db_state)
-    val = pipeline.transform(model._dfs(context.task, split.db_state, split.eval_table), context.task, split.eval_table, split.db_state)
-    labels = {}
-    for name, table in [("train_labels", split.train_table), ("val_labels", split.eval_target)]:
-        labels[name] = table.df.reset_index(drop=True).assign(home_id=home_ids(context, table.df))
-    return {"train": train, "val": val, **labels}
+    train = pipeline.fit_transform(
+        model._dfs(context.task, db, split.train_table), context.task, split.train_table, db
+    )
+    return {
+        "train": train,
+        "test": pipeline.transform(
+            model._dfs(context.task, db, split.eval_table), context.task, split.eval_table, db
+        ),
+    }
 
 
-def validation_predictions(variant: str, tables: Path, day: str = VALIDATION, seed: int = 0,
-                           cache: Path = Path("data/rel/cache"), **overrides) -> pd.DataFrame:
-    """Fit on the dates before `day` and predict `day` through the hosted API. Uses tokens."""
-    context, split = validation_split(variant, tables, day)
-    model = make_model(context, cache, **overrides)
-    model.fit(context.task, split.db_state, split.train_table, None, seed=seed)
-    prediction = model.predict(context.task, split.db_state, split.eval_table)
-    return pd.DataFrame({"home_id": home_ids(context, split.eval_table.df), "prediction": prediction})
+def predict_earlier(
+    day: str, variant: str, latest: bool, seed: int, tables: Path, cache: Path = Path("data/rel/cache")
+) -> pd.DataFrame:
+    """Learn from the dates before `day` and predict `day` through the hosted model. Uses tokens."""
+    context, split = earlier(day, tables)
+    model, db = (
+        make_model(context, flat.connect(tables), variant, latest, cache),
+        cut_tables(split.db_state, CUTS[variant]),
+    )
+    model.fit(context.task, db, split.train_table, None, seed=seed)
+    return pd.DataFrame(
+        {
+            "home_id": home_ids(context, split.eval_table.df),
+            "prediction": model.predict(context.task, db, split.eval_table),
+        }
+    )
+
+
+def predict_final(
+    day: str,
+    train_days: list[str],
+    variants: list[tuple[str, bool]],
+    seeds: int,
+    tables: Path,
+    work: Path = Path("data/rel"),
+) -> pd.DataFrame:
+    """One averaged prediction per (variant, latest) pair, in columns numbered as given. Uses tokens."""
+    from relarena_core.dataset import concat_tables
+    from tabpfn_rel import PredictiveContext
+
+    dates = {"val_timestamp": train_days[-1], "test_timestamp": day}
+    context = PredictiveContext.from_yaml(
+        write_task(work / f"final_{day}", dates), data_dir=tables, data_version=data_version(tables)
+    )
+    split = context._source.outer_split()
+    train = concat_tables(split.train_table, split.val_table)
+    used = sorted({str(t)[:10] for t in train.df[context.task.time_col].unique()})
+    if used != sorted(train_days):
+        raise ValueError(f"TabPFN-Rel would learn from {used}, not from {train_days}")
+    out = pd.DataFrame({"home_id": home_ids(context, split.eval_table.df)})
+    con = flat.connect(tables)
+    for i, (variant, latest) in enumerate(variants):
+        db, runs = cut_tables(split.db_state, CUTS[variant]), []
+        for seed in range(seeds):
+            model = make_model(context, con, variant, latest, work / "cache", phase="outer")
+            model.fit(context.task, db, train, None, seed=seed)
+            runs.append(pd.Series(model.predict(context.task, db, split.eval_table)))
+        out[i] = pd.concat(runs, axis=1).mean(axis=1)
+    return out

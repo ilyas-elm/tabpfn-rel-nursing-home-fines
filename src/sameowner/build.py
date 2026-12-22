@@ -26,7 +26,12 @@ OWNER_ROLES = {
     "LIMITED PARTNERSHIP INTEREST": "partner",
 }
 # Four archives of 2023 carry a date up to 18 days earlier than the files inside them. Use the end of the month instead.
-DATE_FIXES = {"2023-01-02": "2023-01-31", "2023-03-02": "2023-03-31", "2023-09-02": "2023-09-30", "2023-10-02": "2023-10-31"}
+DATE_FIXES = {
+    "2023-01-02": "2023-01-31",
+    "2023-03-02": "2023-03-31",
+    "2023-09-02": "2023-09-30",
+    "2023-10-02": "2023-10-31",
+}
 
 # From the May 2026 edition CMS publishes answers to a new ownership form: 23% of owner links vanish overnight and
 # others move to new categories. Later lists cannot be compared with earlier ones, so this is the last one used.
@@ -59,18 +64,41 @@ def homes(con) -> pd.DataFrame:
         FROM provider_info GROUP BY ccn ORDER BY ccn""").df()
 
 
+RATINGS = """
+    any_value(overall_rating) AS overall_stars, any_value(health_inspection_rating) AS inspection_stars,
+    any_value(staffing_rating) AS staffing_stars, any_value(qm_rating) AS quality_stars,
+    any_value(certified_beds) AS beds, any_value(avg_residents_per_day) AS residents,
+    any_value(reported_total_nurse_hprd) AS nurse_hours, any_value(reported_rn_hprd) AS rn_hours,
+    any_value(total_nurse_turnover_pct) AS nurse_turnover"""
+RATING_COLUMNS = [
+    "overall_stars",
+    "inspection_stars",
+    "staffing_stars",
+    "quality_stars",
+    "beds",
+    "residents",
+    "nurse_hours",
+    "rn_hours",
+    "nurse_turnover",
+]
+
+
 def home_quarters(con) -> pd.DataFrame:
     """One row per home and quarter, from the first archive of that quarter."""
-    return con.execute("""
+    return con.execute(f"""
         WITH picked AS (SELECT min(snapshot_date) AS d FROM provider_info GROUP BY date_trunc('quarter', snapshot_date))
-        SELECT ccn AS home_id, snapshot_date AS public_date,
-               any_value(overall_rating) AS overall_stars, any_value(health_inspection_rating) AS inspection_stars,
-               any_value(staffing_rating) AS staffing_stars, any_value(qm_rating) AS quality_stars,
-               any_value(certified_beds) AS beds, any_value(avg_residents_per_day) AS residents,
-               any_value(reported_total_nurse_hprd) AS nurse_hours, any_value(reported_rn_hprd) AS rn_hours,
-               any_value(total_nurse_turnover_pct) AS nurse_turnover
+        SELECT ccn AS home_id, snapshot_date AS public_date, {RATINGS}
         FROM provider_info WHERE snapshot_date IN (SELECT d FROM picked)
         GROUP BY ALL ORDER BY home_id, public_date""").df()
+
+
+def home_months(con) -> pd.DataFrame:
+    """The same columns from every monthly archive, keeping a row only when something changed. Gives the latest value."""
+    return con.execute(f"""
+        WITH m AS (SELECT ccn AS home_id, snapshot_date AS public_date, {RATINGS} FROM provider_info GROUP BY ALL)
+        SELECT * FROM m WINDOW w AS (PARTITION BY home_id ORDER BY public_date)
+        QUALIFY row_number() OVER w = 1 OR {" OR ".join(f"{c} IS DISTINCT FROM lag({c}) OVER w" for c in RATING_COLUMNS)}
+        ORDER BY home_id, public_date""").df()
 
 
 def inspection_problems(con) -> pd.DataFrame:
@@ -111,12 +139,26 @@ def fines(con) -> pd.DataFrame:
             fresh = list((Counter(amounts) - seen).elements())
             pool = sorted(fresh, reverse=True) + sorted(amounts, reverse=True)
             for k in range(extra):
-                out.append((ccn, day, pool[k] if kind == "Fine" else None, int(kind == "Fine"),
-                            (day - penalty_date).days if day > first_file else None, penalty_date, known + k + 1))
+                out.append(
+                    (
+                        ccn,
+                        day,
+                        pool[k] if kind == "Fine" else None,
+                        int(kind == "Fine"),
+                        (day - penalty_date).days if day > first_file else None,
+                        penalty_date,
+                        known + k + 1,
+                    )
+                )
             known = len(amounts)
         seen |= Counter(amounts)
-    df = pd.DataFrame(out, columns=["home_id", "public_date", "amount", "is_fine", "days_to_public", "inspected_date", "k"])
-    df["public_date"], df["inspected_date"] = pd.to_datetime(df.public_date), pd.to_datetime(df.inspected_date)
+    df = pd.DataFrame(
+        out, columns=["home_id", "public_date", "amount", "is_fine", "days_to_public", "inspected_date", "k"]
+    )
+    df["public_date"], df["inspected_date"] = (
+        pd.to_datetime(df.public_date),
+        pd.to_datetime(df.inspected_date),
+    )
     first = df.groupby(["home_id", "inspected_date", "is_fine"]).public_date.transform("min")
     df = df[df.public_date == first].copy()
     inspected = con.execute("""
@@ -125,9 +167,14 @@ def fines(con) -> pd.DataFrame:
     df = df.merge(inspected, how="left", on=["home_id", "inspected_date"])
     unexplained = ~(df.problem_public <= df.public_date)
     df["is_covid_reporting"] = (
-        (df.is_fine == 1) & unexplained & df.inspected_date.dt.dayofweek.isin([0, 1]) & df.inspected_date.between(*COVID_FINES)
+        (df.is_fine == 1)
+        & unexplained
+        & df.inspected_date.dt.dayofweek.isin([0, 1])
+        & df.inspected_date.between(*COVID_FINES)
     ).astype(int)
-    df = df.sort_values(["public_date", "home_id", "inspected_date", "is_fine", "k"], ignore_index=True).drop(columns="problem_public")
+    df = df.sort_values(["public_date", "home_id", "inspected_date", "is_fine", "k"], ignore_index=True).drop(
+        columns="problem_public"
+    )
     df.insert(0, "fine_id", range(1, len(df) + 1))
     return df
 
@@ -167,8 +214,14 @@ def chain_tables(con) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     current = con.execute("""SELECT ccn AS home_id, chain_id, snapshot_date FROM provider_info
                              WHERE chain_id IS NOT NULL GROUP BY ALL""").df()
     links = current.groupby(["home_id", "chain_id"], as_index=False).snapshot_date.min()
-    links = links.rename(columns={"snapshot_date": "public_date"}).sort_values(["home_id", "public_date", "chain_id"], ignore_index=True)
-    chains = links.groupby("chain_id", as_index=False).public_date.min().rename(columns={"public_date": "first_public"})
+    links = links.rename(columns={"snapshot_date": "public_date"}).sort_values(
+        ["home_id", "public_date", "chain_id"], ignore_index=True
+    )
+    chains = (
+        links.groupby("chain_id", as_index=False)
+        .public_date.min()
+        .rename(columns={"public_date": "first_public"})
+    )
     return chains, links, current
 
 
@@ -182,26 +235,37 @@ def copy_fines(fines: pd.DataFrame, current: pd.DataFrame, group: str) -> pd.Dat
     f = fines.assign(snapshot_date=[days[i] if i >= 0 else pd.NaT for i in where])
     out = f.merge(current, on=["home_id", "snapshot_date"])
     return out[[group, "public_date", "amount", "is_fine", "home_id", "fine_id"]].sort_values(
-        [group, "public_date", "fine_id"], ignore_index=True)
+        [group, "public_date", "fine_id"], ignore_index=True
+    )
 
 
 def build(history: Path, until: str | None = None) -> dict[str, pd.DataFrame]:
     con = connect(history, until)
-    t = {"homes": homes(con), "home_quarters": home_quarters(con), "inspection_problems": inspection_problems(con)}
+    t = {
+        "homes": homes(con),
+        "home_quarters": home_quarters(con),
+        "home_months": home_months(con),
+        "inspection_problems": inspection_problems(con),
+    }
     problems = t["inspection_problems"]
     # Severity G (7) and worse: a resident was harmed or in danger. A table of its own, because TabPFN-Rel summarises
     # whole tables and would otherwise mix these with hundreds of minor findings.
     t["serious_problems"] = problems[problems.severity >= 7].reset_index(drop=True)
     penalties = fines(con)
     covid = penalties.pop("is_covid_reporting") == 1
-    t["fines"], t["covid_fines"] = penalties[~covid].reset_index(drop=True), penalties[covid].reset_index(drop=True)
+    t["fines"], t["covid_fines"] = (
+        penalties[~covid].reset_index(drop=True),
+        penalties[covid].reset_index(drop=True),
+    )
     t["owners"], t["owner_links"], owners_now, names = owner_tables(con)
     t["chains"], t["chain_links"], chains_now = chain_tables(con)
     # Who owned what at each archive, so that "the owner's other homes" can be read as of any date.
     t["owner_months"] = owners_now.rename(columns={"snapshot_date": "public_date"}).sort_values(
-        ["public_date", "home_id", "owner_id"], ignore_index=True)
+        ["public_date", "home_id", "owner_id"], ignore_index=True
+    )
     t["chain_months"] = chains_now.rename(columns={"snapshot_date": "public_date"}).sort_values(
-        ["public_date", "home_id", "chain_id"], ignore_index=True)
+        ["public_date", "home_id", "chain_id"], ignore_index=True
+    )
     t["owner_fines"] = copy_fines(t["fines"], owners_now, "owner_id")
     t["chain_fines"] = copy_fines(t["fines"], chains_now, "chain_id")
     con.close()

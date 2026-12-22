@@ -6,8 +6,9 @@ Everything is computed from rows public on or before the date. Column prefixes n
   owner_  the other homes of the same owners
   chain_  the other homes of the same CMS chain
 
-Two views of a good record: `clean` means no fine or payment denial in public for inspections of the past three years;
-`spotless` also means no serious problem (severity G or worse) in public, since those often announce a fine.
+Three views of a good record: `clean` means no fine or payment denial in public for inspections of the past three years;
+`quiet`, the main group, also means no serious problem (severity G or worse) found in the past year, since those often
+announce a fine; `spotless` means no serious problem in the past three years.
 """
 
 from __future__ import annotations
@@ -17,12 +18,14 @@ from pathlib import Path
 import duckdb
 import pandas as pd
 
+from .build import RATING_COLUMNS
+
 TRAIN = ["2022-12-14", "2023-06-12", "2023-12-09", "2024-06-06", "2024-12-03", "2025-06-01"]  # 180 days apart
 VALIDATION = "2025-11-28"
 TEST = "2026-06-05"
 WINDOW_DAYS = 180
 GROUPS = ["own_", "state_", "owner_", "chain_"]
-KEYS = ["home_id", "date", "new_fine", "clean", "spotless"]
+KEYS = ["home_id", "date", "new_fine", "clean", "quiet", "spotless"]
 
 
 def connect(tables: Path | dict[str, pd.DataFrame]) -> duckdb.DuckDBPyConnection:
@@ -77,12 +80,14 @@ def features(con, day: str, *, allow_test: bool = False) -> pd.DataFrame:
                (NOT EXISTS (SELECT 1 FROM fines f WHERE f.home_id = h.home_id
                             AND f.public_date <= t AND f.inspected_date > t - INTERVAL 3 YEAR))::INT AS clean,
                (NOT EXISTS (SELECT 1 FROM inspection_problems i WHERE i.home_id = h.home_id AND i.severity >= 7
-                            AND i.public_date <= t AND i.inspected_date > t - INTERVAL 3 YEAR))::INT AS no_serious
+                            AND i.public_date <= t AND i.inspected_date > t - INTERVAL 3 YEAR))::INT AS no_serious,
+               (NOT EXISTS (SELECT 1 FROM inspection_problems i WHERE i.home_id = h.home_id AND i.severity >= 7
+                            AND i.public_date <= t AND i.inspected_date > t - INTERVAL 1 YEAR))::INT AS no_serious_1y
         FROM homes h, day WHERE h.first_public <= t AND EXISTS (
             SELECT 1 FROM home_quarters q WHERE q.home_id = h.home_id AND q.public_date > t - INTERVAL 200 DAY AND q.public_date <= t)""")
     con.execute("""
         CREATE OR REPLACE TEMP TABLE record AS
-        WITH q AS (SELECT q.* FROM home_quarters q, day WHERE public_date <= t),
+        WITH q AS (SELECT q.* FROM home_months q, day WHERE public_date <= t),
         latest AS (SELECT * FROM q QUALIFY row_number() OVER (PARTITION BY home_id ORDER BY public_date DESC) = 1),
         yearago AS (SELECT q.* FROM q, day WHERE public_date <= t - INTERVAL 300 DAY
                     QUALIFY row_number() OVER (PARTITION BY home_id ORDER BY public_date DESC) = 1),
@@ -133,11 +138,16 @@ def features(con, day: str, *, allow_test: bool = False) -> pd.DataFrame:
                avg((coalesce(pending_severe, 0) > 0)::INT) OVER (PARTITION BY e.state) AS state_pending
         FROM eligible e CROSS JOIN day JOIN latest l USING (home_id) LEFT JOIN yearago y USING (home_id)
         LEFT JOIN f USING (home_id) LEFT JOIN c USING (home_id) LEFT JOIN p USING (home_id)""")
-    df = con.execute("SELECT e.new_fine, e.clean, e.clean * e.no_serious AS spotless, r.* FROM eligible e JOIN record r USING (home_id) ORDER BY home_id").df()
-    own = [c for c in df.columns if c not in ("home_id", "new_fine", "clean", "spotless") and not c.startswith("state_")]
+    df = con.execute(
+        "SELECT e.new_fine, e.clean, e.clean * e.no_serious_1y AS quiet, e.clean * e.no_serious AS spotless, r.* FROM eligible e JOIN record r USING (home_id) ORDER BY home_id"
+    ).df()
+    own = [c for c in df.columns if c not in KEYS and not c.startswith("state_")]
     df = df.rename(columns={c: f"own_{c}" for c in own if c != "state"} | {"state": "state_name"})
     df.insert(1, "date", pd.Timestamp(day))
-    for group, key, months in [("owner_", "owner_id", "owner_months"), ("chain_", "chain_id", "chain_months")]:
+    for group, key, months in [
+        ("owner_", "owner_id", "owner_months"),
+        ("chain_", "chain_id", "chain_months"),
+    ]:
         df = df.merge(con.execute(_sisters(con, group, key, months)).df(), how="left", on="home_id")
         df[f"{group}homes"] = df[f"{group}homes"].fillna(0)
     owners = con.execute("""
@@ -149,6 +159,44 @@ def features(con, day: str, *, allow_test: bool = False) -> pd.DataFrame:
     for c in ["state_name", "own_profit_type"]:
         df[c] = df[c].astype("category")
     return df
+
+
+def stars(con, day: str) -> pd.DataFrame:
+    """The official ratings used as a ranking, riskiest first: fewest inspection stars, ties split by overall stars.
+
+    CMS withholds the stars of a few homes, often its worst ones; their last known stars are used. A home never rated
+    sits in the middle.
+    """
+    return con.execute(f"""
+        WITH s AS (SELECT home_id, arg_max(inspection_stars, public_date) FILTER (inspection_stars IS NOT NULL) AS inspection,
+                          arg_max(overall_stars, public_date) FILTER (overall_stars IS NOT NULL) AS overall
+                   FROM home_months WHERE public_date <= DATE '{day}' GROUP BY home_id)
+        SELECT home_id, -(coalesce(inspection, 3) * 10 + coalesce(overall, 3)) AS stars, -coalesce(overall, 3) AS overall_stars,
+               (inspection IS NULL)::INT AS never_rated FROM s""").df()
+
+
+def latest_values(con, day: str) -> pd.DataFrame:
+    """The last public row of each table linked straight to the home. Column prefixes name the table."""
+    return con.execute(f"""
+        WITH t AS (SELECT DATE '{day}' AS t),
+        r AS (SELECT m.* FROM home_months m, t WHERE public_date <= t
+              QUALIFY row_number() OVER (PARTITION BY home_id ORDER BY public_date DESC) = 1),
+        f AS (SELECT f.*, t FROM fines f, t WHERE public_date <= t
+              QUALIFY row_number() OVER (PARTITION BY home_id ORDER BY public_date DESC, inspected_date DESC, fine_id DESC) = 1),
+        i AS (SELECT home_id, inspected_date, any_value(t) AS t, max(severity) AS worst, count(*) AS problems,
+                     max(is_complaint) AS complaint FROM inspection_problems, t WHERE public_date <= t GROUP BY home_id, inspected_date
+              QUALIFY row_number() OVER (PARTITION BY home_id ORDER BY inspected_date DESC) = 1),
+        s AS (SELECT home_id, inspected_date, any_value(t) AS t, max(severity) AS worst FROM serious_problems, t
+              WHERE public_date <= t GROUP BY home_id, inspected_date
+              QUALIFY row_number() OVER (PARTITION BY home_id ORDER BY inspected_date DESC) = 1)
+        SELECT home_id, {", ".join(f"r.{c} AS latest_rating_{c}" for c in RATING_COLUMNS)},
+               f.amount AS latest_fine_amount, f.is_fine AS latest_fine_is_fine,
+               date_diff('day', f.public_date, f.t) AS latest_fine_days_public,
+               date_diff('day', f.inspected_date, f.t) AS latest_fine_days_inspected,
+               i.worst AS latest_inspection_worst, i.problems AS latest_inspection_problems, i.complaint AS latest_inspection_complaint,
+               date_diff('day', i.inspected_date, i.t) AS latest_inspection_days,
+               s.worst AS latest_serious_severity, date_diff('day', s.inspected_date, s.t) AS latest_serious_days
+        FROM r LEFT JOIN f USING (home_id) LEFT JOIN i USING (home_id) LEFT JOIN s USING (home_id)""").df()
 
 
 def owner_groups(con, day: str) -> pd.DataFrame:

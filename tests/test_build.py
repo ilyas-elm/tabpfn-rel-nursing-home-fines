@@ -11,7 +11,11 @@ def test_a_revised_amount_is_not_a_new_fine(history):
     f = build(history)["fines"]
     a = f[f.home_id == "A"]
     assert list(a.public_date.astype(str)) == ["2024-01-31", "2024-02-29", "2024-04-25"]
-    assert list(a.amount) == [1000.0, 5000.0, 2000.0]  # first published amount; neither the revision nor the later split
+    assert list(a.amount) == [
+        1000.0,
+        5000.0,
+        2000.0,
+    ]  # first published amount; neither the revision nor the later split
 
 
 def test_delay_is_empty_for_facts_already_in_the_oldest_file(history):
@@ -62,7 +66,9 @@ def test_the_check_catches_a_leak(history):
     def renumbered(path, until=None):
         t = build(path, until)
         order = t["_owner_names"].sort_values("name").owner_id.tolist()
-        t["owners"] = t["owners"].assign(owner_id=t["owners"].owner_id.map({o: i for i, o in enumerate(order)}))
+        t["owners"] = t["owners"].assign(
+            owner_id=t["owners"].owner_id.map({o: i for i, o in enumerate(order)})
+        )
         return t
 
     assert "homes" in check(history, ["2024-03-15"], last_seen)["2024-03-15"]

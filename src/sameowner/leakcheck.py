@@ -45,14 +45,23 @@ def differences(full: dict[str, pd.DataFrame], past: dict[str, pd.DataFrame], cu
     return bad
 
 
-def feature_differences(full: dict[str, pd.DataFrame], past: dict[str, pd.DataFrame], cut: str) -> dict[str, str]:
+def feature_differences(
+    full: dict[str, pd.DataFrame], past: dict[str, pd.DataFrame], cut: str
+) -> dict[str, str]:
     """The label is left out: it is the future, and the truncated build cannot know it."""
-    a, b = (flat.features(flat.connect(t), cut, allow_test=True).drop(columns="new_fine") for t in (full, past))
-    try:
-        pd.testing.assert_frame_equal(a, b, check_dtype=False, check_categorical=False, rtol=1e-9)
-    except AssertionError as exc:
-        return {"hand-made columns": " ".join(str(exc).split())[:300]}
-    return {}
+    views = {
+        "hand-made columns": lambda con: flat.features(con, cut, allow_test=True).drop(columns="new_fine"),
+        "official stars": lambda con: flat.stars(con, cut).sort_values("home_id", ignore_index=True),
+        "latest values": lambda con: flat.latest_values(con, cut).sort_values("home_id", ignore_index=True),
+    }
+    bad = {}
+    for name, view in views.items():
+        a, b = (view(flat.connect(t)) for t in (full, past))
+        try:
+            pd.testing.assert_frame_equal(a, b, check_dtype=False, check_categorical=False, rtol=1e-9)
+        except AssertionError as exc:
+            bad[name] = " ".join(str(exc).split())[:300]
+    return bad
 
 
 def check(history: Path, cuts: list[str], builder: Callable = build) -> dict[str, dict[str, str]]:
@@ -64,7 +73,10 @@ def check(history: Path, cuts: list[str], builder: Callable = build) -> dict[str
         if "home_quarters" in past and (full["home_quarters"].public_date <= cut).any():
             result[cut] |= feature_differences(full, past, cut)
         rows = {k: len(v) for k, v in past.items() if not k.startswith("_")}
-        print(f"{cut}: {'OK' if not result[cut] else result[cut]}  rows compared: {sum(rows.values()):,} {rows}", flush=True)
+        print(
+            f"{cut}: {'OK' if not result[cut] else result[cut]}  rows compared: {sum(rows.values()):,} {rows}",
+            flush=True,
+        )
     return result
 
 

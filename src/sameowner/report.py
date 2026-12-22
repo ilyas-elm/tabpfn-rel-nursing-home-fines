@@ -9,47 +9,107 @@ import pandas as pd
 
 from . import score
 
-MODELS = {
+NAMES = {
+    "stars": "official stars (inspection, then overall)",
+    "overall_stars": "official overall stars alone",
     "lightgbm_own": "LightGBM, own record",
     "lightgbm_owners": "LightGBM, + owner's homes",
-    "tabpfn_rel_own": "TabPFN-Rel, no owner tables",
-    "tabpfn_rel_owners_no_fines": "TabPFN-Rel, + owners without their fines",
-    "tabpfn_rel_owners": "TabPFN-Rel, + owners and their fines",
+    "lightgbm_all": "LightGBM, + owner's and chain's homes",
+    "lightgbm_all_latest": "LightGBM, + those and the same latest values",
 }
-PAIRS = [
-    ("tabpfn_rel_own", "tabpfn_rel_owners"),
-    ("tabpfn_rel_owners_no_fines", "tabpfn_rel_owners"),
-    ("lightgbm_own", "lightgbm_owners"),
-    ("lightgbm_owners", "tabpfn_rel_owners"),
-]
+
+
+def label(column: str) -> str:
+    if column in NAMES:
+        return NAMES[column]
+    latest = column.endswith("_latest")
+    return (
+        "TabPFN-Rel, "
+        + column.removeprefix("tabpfn_").removesuffix("_latest").replace("_", " ")
+        + (" + latest values" if latest else "")
+    )
 
 
 def groups(df: pd.DataFrame) -> dict[str, pd.Series]:
     return {
-        "all homes": df.clean >= 0,
-        "clean: no fine in 3 years": df.clean == 1,
-        "spotless: no serious problem either": df.spotless == 1,
-        "spotless, owner has other homes": (df.spotless == 1) & (df.owner_homes > 0),
+        "MAIN GROUP: no fine in 3 years, no serious problem in 1 year": df.quiet == 1,
+        "all homes": df.quiet >= 0,
+        "no fine in 3 years": df.clean == 1,
+        "no fine or serious problem in 3 years, owner has other homes": (df.spotless == 1)
+        & (df.owner_homes > 0),
     }
 
 
-def report(path: Path, draws: int = 1000) -> str:
+def pairs(models: list[str]) -> list[tuple[str, str]]:
+    """Pairs (a, b), reported as b minus a: every full model against the stars and LightGBM, and against each removal."""
+    out = []
+    for full in ["tabpfn_all_tables", "tabpfn_all_tables_latest"]:
+        if full in models:
+            tail = "_latest" if full.endswith("_latest") else ""
+            out += [(m, full) for m in ["stars", "lightgbm_all", "lightgbm_all_latest"]]
+            out += [
+                (m, full) for m in models if m.startswith("tabpfn_no") and m.endswith("_latest") == bool(tail)
+            ]
+    out += [
+        ("tabpfn_all_tables", "tabpfn_all_tables_latest"),
+        ("lightgbm_all", "lightgbm_all_latest"),
+        ("stars", "lightgbm_all"),
+        ("lightgbm_own", "lightgbm_all"),
+    ]
+    return [p for p in dict.fromkeys(out) if set(p) <= set(models)]
+
+
+def report(path: Path, draws: int = 1000, only: str | None = None) -> str:
     df = pd.read_csv(path, dtype={"home_id": str, "owner_group": str})
-    levels, gains = [], []
+    models = [c for c in df.columns if c in NAMES or c.startswith("tabpfn_")]
+    text = [
+        f"{path.name}: {', '.join(sorted(df.date.unique()))}",
+        (
+            "score: chance that a home later fined is ranked above one that is not (0.5 is a coin flip)\n"
+            "caught: homes later fined among the 10% ranked riskiest"
+        ),
+    ]
     for name, mask in groups(df).items():
-        part = df[mask].reset_index(drop=True)
-        level, gain = score.compare(part, list(MODELS), PAIRS, draws)
-        levels.append({"homes": name, "rows": len(part), "new fines": int(part.new_fine.sum())} | {MODELS[k]: f"{v:.3f}" for k, v in level.items()})
-        gains += [{"homes": name, "comparison": f"{MODELS[b]} minus {MODELS[a]}", "gain": f"{g:+.4f}", "95% interval": f"{lo:+.4f} to {hi:+.4f}"}
-                  for (a, b), (g, lo, hi) in gain.items()]
-    return "\n\n".join([f"{path.name}: {', '.join(sorted(df.date.unique()))}", pd.DataFrame(levels).to_string(index=False), pd.DataFrame(gains).to_string(index=False)])
+        if only and only not in name:
+            continue
+        part = df[mask]
+        levels, gains = score.compare(part, models, pairs(models), draws)
+        text.append(f"{name}: {len(part):,} rows, {int(part.new_fine.sum()):,} new fines")
+        text.append(
+            pd.DataFrame(
+                {
+                    "model": levels.model.map(label),
+                    "score": levels.score.map("{:.3f}".format),
+                    "caught": levels.caught.map("{:.0f}".format),
+                }
+            ).to_string(index=False)
+        )
+        text.append(
+            pd.DataFrame(
+                {
+                    "comparison": gains.b.map(label) + "  minus  " + gains.a.map(label),
+                    "score": gains.score_gain.map("{:+.4f}".format),
+                    "95% interval": gains.score_low.map("{:+.4f}".format)
+                    + " to "
+                    + gains.score_high.map("{:+.4f}".format),
+                    "caught": gains.caught_gain.map("{:+.0f}".format),
+                    "95%": gains.caught_low.map("{:+.0f}".format)
+                    + " to "
+                    + gains.caught_high.map("{:+.0f}".format),
+                }
+            ).to_string(index=False)
+        )
+    return "\n\n".join(text)
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("files", nargs="*", type=Path, default=sorted(Path("results").glob("*.csv.gz")))
-    for path in parser.parse_args().files:
-        print(report(path), end="\n\n")
+    parser.add_argument("--group", help="only the groups whose name contains this")
+    parser.add_argument("--draws", type=int, default=1000)
+    args = parser.parse_args()
+    for path in args.files:
+        print(report(path, args.draws, args.group), end="\n\n")
     return 0
 
 

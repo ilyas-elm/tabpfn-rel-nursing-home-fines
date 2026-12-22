@@ -20,15 +20,26 @@ def write(root, table, day, rows):
             df[c] = pd.to_datetime(df[c]).dt.date
     kinds = {k: v[0] for k, v in TABLE_COLUMNS[table].items()}
     for c, kind in kinds.items():
-        df[c] = df[c].astype({"string": "string", "number": "Float64", "integer": "Int64", "boolean": "boolean"}.get(kind, "object"))
+        df[c] = df[c].astype(
+            {"string": "string", "number": "Float64", "integer": "Int64", "boolean": "boolean"}.get(
+                kind, "object"
+            )
+        )
     path = root / "harmonized" / table / f"{day}.parquet"
     path.parent.mkdir(parents=True, exist_ok=True)
     df.to_parquet(path, index=False)
 
 
 def home(ccn, **more):
-    return {"ccn": ccn, "state": "TX", "ownership_type": "For profit - LLC", "overall_rating": 3, "certified_beds": 100,
-            "chain_id": "7", **more}
+    return {
+        "ccn": ccn,
+        "state": "TX",
+        "ownership_type": "For profit - LLC",
+        "overall_rating": 3,
+        "certified_beds": 100,
+        "chain_id": "7",
+        **more,
+    }
 
 
 def fine(ccn, date, amount):
@@ -40,7 +51,14 @@ def owner(ccn, name, role=DIRECT, kind="Organization", pct="50%"):
 
 
 def problem(ccn, date, tag="0689", letter="G"):
-    return {"ccn": ccn, "survey_date": date, "tag_prefix": "F", "tag_number": tag, "scope_severity": letter, "is_complaint": False}
+    return {
+        "ccn": ccn,
+        "survey_date": date,
+        "tag_prefix": "F",
+        "tag_number": tag,
+        "scope_severity": letter,
+        "is_complaint": False,
+    }
 
 
 @pytest.fixture
@@ -50,14 +68,26 @@ def history(tmp_path):
         first,
         first + [fine("A", "2023-09-01", 5000.0)],
         first + [fine("A", "2023-09-01", 3250.0)],  # amount revised: same fine
-        first + [fine("A", "2023-09-01", 3250.0), fine("A", "2023-09-01", 900.0),
-                 fine("A", "2023-10-05", 2000.0)],  # the same inspection's fine split in two, and a real new one
-        [fine("A", "2023-09-01", 3250.0), fine("A", "2023-10-05", 2000.0), fine("B", "2023-12-04", 4545.0)],  # one ages out, a Covid fine arrives
+        first
+        + [
+            fine("A", "2023-09-01", 3250.0),
+            fine("A", "2023-09-01", 900.0),
+            fine("A", "2023-10-05", 2000.0),
+        ],  # the same inspection's fine split in two, and a real new one
+        [
+            fine("A", "2023-09-01", 3250.0),
+            fine("A", "2023-10-05", 2000.0),
+            fine("B", "2023-12-04", 4545.0),
+        ],  # one ages out, a Covid fine arrives
     ]
     owners = [
         [owner("A", "Acme Care, LLC"), owner("C", "Ownership Data Not Available", pct=None)],
         [owner("A", "ACME CARE LLC"), owner("B", "Acme Care LLC", pct="NO PERCENTAGE PROVIDED")],
-        [owner("A", "ACME CARE LLC"), owner("B", "ACME CARE LLC"), owner("B", "Some Bank", role="5% OR GREATER MORTGAGE INTEREST")],
+        [
+            owner("A", "ACME CARE LLC"),
+            owner("B", "ACME CARE LLC"),
+            owner("B", "Some Bank", role="5% OR GREATER MORTGAGE INTEREST"),
+        ],
         [owner("B", "ACME CARE LLC"), owner("A", "New Owner Inc")],  # A is sold
         [owner("B", "ACME CARE LLC"), owner("A", "New Owner Inc"), owner("C", "Aardvark Inc")],
     ]

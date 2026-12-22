@@ -22,12 +22,17 @@ TABLES = ["provider_info", "penalties", "ownership", "citations"]
 # CMS sometimes re-issues a month as "NH_Penalties_Sep2026_2.csv". The tool's own patterns skip those files
 # without an error, so all four are declared here with an optional number at the end.
 _MONTH = r"(_[A-Za-z]{3}\d{4})?(_\d+)?\.csv$"
-tcr.MEMBER_PATTERNS.update({
-    "provider_info": [r"(^|/)ProviderInfo_Download\.csv$", r"NH_ProviderInfo" + _MONTH],
-    "penalties": [r"(^|/)Penalties_Download\.csv$", r"NH_Penalties" + _MONTH],
-    "ownership": [r"(^|/)Ownership_Download\.csv$", r"NH_Ownership" + _MONTH],
-    "citations": [r"(^|/)HealthDeficiencies_Download\.csv$", r"NH_Health(Citations|Deficiencies)" + _MONTH],
-})
+tcr.MEMBER_PATTERNS.update(
+    {
+        "provider_info": [r"(^|/)ProviderInfo_Download\.csv$", r"NH_ProviderInfo" + _MONTH],
+        "penalties": [r"(^|/)Penalties_Download\.csv$", r"NH_Penalties" + _MONTH],
+        "ownership": [r"(^|/)Ownership_Download\.csv$", r"NH_Ownership" + _MONTH],
+        "citations": [
+            r"(^|/)HealthDeficiencies_Download\.csv$",
+            r"NH_Health(Citations|Deficiencies)" + _MONTH,
+        ],
+    }
+)
 # Archives CMS published with only some of the files. Any other gap is an error.
 KNOWN_ABSENT = {("2026-08-06", t) for t in ["penalties", "ownership", "citations"]}
 tcr.TABLE_COLUMNS["citations"] = {
@@ -51,7 +56,13 @@ def fetch_one(snapshot: tcr.Snapshot, out: Path, tables: list[str]) -> list[dict
         return tcr.process_snapshot(snapshot, out, tables, con)
     except Exception as exc:  # noqa: BLE001 - reported at the end, and the run then fails
         return [
-            {"snapshot_date": snapshot.date, "table": t, "rows": 0, "member": None, "error": f"{type(exc).__name__}: {exc}"[:300]}
+            {
+                "snapshot_date": snapshot.date,
+                "table": t,
+                "rows": 0,
+                "member": None,
+                "error": f"{type(exc).__name__}: {exc}"[:300],
+            }
             for t in tables
         ]
     finally:
@@ -59,7 +70,9 @@ def fetch_one(snapshot: tcr.Snapshot, out: Path, tables: list[str]) -> list[dict
 
 
 def is_gap(row: dict) -> bool:
-    return bool(row.get("error")) or (row["member"] is None and (row["snapshot_date"], row["table"]) not in KNOWN_ABSENT)
+    return bool(row.get("error")) or (
+        row["member"] is None and (row["snapshot_date"], row["table"]) not in KNOWN_ABSENT
+    )
 
 
 def fetch(out: Path, since: str = SINCE, until: str = UNTIL, workers: int = 4) -> list[dict]:
@@ -76,7 +89,9 @@ def fetch(out: Path, since: str = SINCE, until: str = UNTIL, workers: int = 4) -
         for rows in pool.map(lambda job: fetch_one(job[0], out, job[1]), todo):
             for row in rows:
                 done[(row["snapshot_date"], row["table"])] = row
-            print(rows[0]["snapshot_date"], {r["table"]: r.get("error") or r["rows"] for r in rows}, flush=True)
+            print(
+                rows[0]["snapshot_date"], {r["table"]: r.get("error") or r["rows"] for r in rows}, flush=True
+            )
             tcr.write_coverage(out, done)
     return tcr.write_coverage(out, done)
 
@@ -89,8 +104,16 @@ def main() -> int:
     parser.add_argument("--workers", type=int, default=4)
     args = parser.parse_args()
     rows = fetch(args.out, args.since, args.until, args.workers)
-    gaps = [[r["snapshot_date"], r["table"], r.get("error") or "no matching file in the archive"] for r in rows if is_gap(r)]
-    print(json.dumps({"archives": len({r["snapshot_date"] for r in rows}), "files": len(rows), "gaps": gaps}, indent=1))
+    gaps = [
+        [r["snapshot_date"], r["table"], r.get("error") or "no matching file in the archive"]
+        for r in rows
+        if is_gap(r)
+    ]
+    print(
+        json.dumps(
+            {"archives": len({r["snapshot_date"] for r in rows}), "files": len(rows), "gaps": gaps}, indent=1
+        )
+    )
     return 1 if gaps else 0
 
 
