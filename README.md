@@ -5,7 +5,7 @@ with other homes that were already fined, under different names.
 
 **The question:** does knowing the owner's other homes warn us about a home whose own record looks clean?
 
-Work in progress: the data and its checks are here, the comparison is not.
+Work in progress: the data, its checks and the results on earlier dates are here. The final test has not been run.
 
 ## Rebuild the data
 
@@ -16,6 +16,7 @@ pip install -e ".[dev]"
 make data    # official CMS archives -> data/tables
 make check   # rebuild without the later files and compare
 make test
+make results # recompute the results from the saved predictions, no account needed
 ```
 
 ## How facts are dated

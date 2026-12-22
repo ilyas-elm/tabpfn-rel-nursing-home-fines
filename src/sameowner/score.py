@@ -32,13 +32,41 @@ def table(y, p, clean) -> dict[str, float]:
     return out
 
 
-def paired_interval(y, a, b, groups, measure=auroc, draws: int = 1000, seed: int = 0) -> tuple[float, float, float]:
-    """measure(b) - measure(a) with a 95% interval, resampling whole owners rather than homes."""
+def weighted_auroc(y: np.ndarray, order: np.ndarray, ranks: np.ndarray, w: np.ndarray) -> float:
+    """AUROC with row weights; ties count half. `order` and `ranks` come from `presort`."""
+    y, w = y[order], w[order]
+    negatives = np.bincount(ranks, w * (1 - y))
+    below = np.cumsum(negatives) - negatives
+    hits = w * y
+    return float((hits * (below[ranks] + 0.5 * negatives[ranks])).sum() / (hits.sum() * (w.sum() - hits.sum())))
+
+
+def presort(p: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    order = np.argsort(p, kind="stable")
+    return order, np.unique(p[order], return_inverse=True)[1]
+
+
+def compare(df: pd.DataFrame, models: list[str], pairs: list[tuple[str, str]], draws: int = 1000, seed: int = 0):
+    """Mean AUROC over dates per model, and the gain of b over a for each pair with a 95% interval.
+
+    The interval resamples whole owners, across all dates at once, because homes of one owner are not
+    independent and the same homes come back at every date.
+    """
+    owner = pd.factorize(df.owner_group)[0]
+    n = owner.max() + 1
+    dates = []
+    for i in df.reset_index(drop=True).groupby("date").indices.values():
+        part = df.iloc[i]
+        dates.append((part.new_fine.to_numpy(float), [presort(part[m].to_numpy()) for m in models], owner[i]))
+
+    def scores(weights: np.ndarray) -> np.ndarray:
+        return np.mean([[weighted_auroc(y, *s, weights[g]) for s in sorted_] for y, sorted_, g in dates], axis=0)
+
+    point = scores(np.ones(n))
     rng = np.random.default_rng(seed)
-    codes = pd.factorize(pd.Series(groups))[0]
-    rows = pd.Series(np.arange(len(y))).groupby(codes).agg(list).map(np.asarray).to_numpy()
-    diffs = []
-    for _ in range(draws):
-        i = np.concatenate(rows[rng.integers(0, len(rows), len(rows))])
-        diffs.append(measure(y[i], b[i]) - measure(y[i], a[i]))
-    return (measure(y, b) - measure(y, a), *np.quantile(diffs, [0.025, 0.975]))
+    draw = np.array([scores(rng.multinomial(n, np.full(n, 1 / n)).astype(float)) for _ in range(draws)])
+    gains = {}
+    for a, b in pairs:
+        i, j = models.index(a), models.index(b)
+        gains[a, b] = (point[j] - point[i], *np.quantile(draw[:, j] - draw[:, i], [0.025, 0.975]))
+    return dict(zip(models, point, strict=True)), gains

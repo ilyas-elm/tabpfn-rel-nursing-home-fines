@@ -147,5 +147,14 @@ def features(con, day: str, *, allow_test: bool = False) -> pd.DataFrame:
     return df
 
 
+def owner_groups(con, day: str) -> pd.DataFrame:
+    """The largest owner of each home as of the date; homes with no known owner stand alone. Used for intervals."""
+    return con.execute(f"""
+        WITH m AS (SELECT home_id, owner_id FROM owner_months
+                   WHERE public_date = (SELECT max(public_date) FROM owner_months WHERE public_date <= DATE '{day}')),
+        size AS (SELECT owner_id, count(*) AS n FROM m GROUP BY 1)
+        SELECT home_id, 'o' || arg_max(owner_id, (n, owner_id)) AS owner_group FROM m JOIN size USING (owner_id) GROUP BY 1""").df()
+
+
 def columns(df: pd.DataFrame, groups: list[str]) -> list[str]:
     return [c for c in df.columns if c not in KEYS and c.startswith(tuple(groups))]
