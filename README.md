@@ -1,5 +1,11 @@
 # Same Owner, Different Name
 
+![The demo: a nursing home with a quiet record, its owner's other homes, how it was ranked on 5 June 2026, and what happened six months later. One ranking was right, one was wrong, then the overall result.](docs/demo.gif)
+
+The animation is a recording of the [demo page](docs/index.html), one file that opens in any browser: pick a home with a
+quiet record, see its owner's other homes, then what happened. Its 12 examples were drawn at random, and the ranking is
+wrong in six of them. No home and no owner is named.
+
 When a US nursing home is fined, the public list shows it months after the inspection. This project reads the linked
 public records of about 15,000 homes and asks which ones will show a new fine in the next 180 days.
 
@@ -111,6 +117,7 @@ make data    # official CMS archives -> data/tables
 make check   # rebuild without the later files and compare
 make test
 make results # recompute the results from the saved predictions, no account needed
+make demo    # rebuild the demo page and its animation: pip install -e ".[demo]", and Google Chrome
 ```
 
 The predictions on earlier dates come from `python -m sameowner.backtest`. TabPFN-Rel runs on Prior Labs' servers and

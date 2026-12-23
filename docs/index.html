@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Same Owner, Different Name</title>
+<meta name="description" content="Pick a nursing home with a quiet record, see its owner's other homes, and check what happened six months later.">
+<style>
+:root {
+  color-scheme: light;
+  --sky: #e6edf3; --panel: #f8fafc; --ink: #14273a; --soft: #4b6074; --line: #c3d0db;
+  --wall: #54779a; --roof: #34526f; --light: #ffe3a1; --dark-window: #3e5f7f;
+  --fined: #c22f2f; --fined-roof: #861b1b; --fined-ink: #a32323;
+  --accent: #1f5f99; --accent-ink: #ffffff; --zone: #cfdce8;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --sky: #0f1c2a; --panel: #17283a; --ink: #e9f0f6; --soft: #a5b8c9; --line: #33495e;
+    --wall: #6489ad; --roof: #42617f; --light: #ffd678; --dark-window: #3b5874;
+    --fined: #dd5049; --fined-roof: #9c2c28; --fined-ink: #ff938c;
+    --accent: #7db4e6; --accent-ink: #0f1c2a; --zone: #2a4157;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--sky); color: var(--ink);
+  font: 17px/1.5 "Avenir Next", Avenir, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+main { max-width: 1060px; margin: 0 auto; padding: 40px 20px 56px; }
+h1 { font-size: clamp(30px, 5vw, 46px); line-height: 1.08; letter-spacing: -.02em; margin: 0 0 12px; text-wrap: balance; }
+h2 { font-size: 24px; line-height: 1.2; letter-spacing: -.01em; margin: 0 0 8px; text-wrap: balance; }
+p { margin: 0 0 12px; max-width: 66ch; }
+.lead { font-size: 19px; color: var(--soft); margin-bottom: 32px; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+a { color: var(--accent); }
+
+.pick { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin: 12px 0 28px; padding: 0; border: 0; }
+.pick button {
+  display: grid; justify-items: center; gap: 2px; padding: 10px 6px; min-width: 0;
+  background: transparent; border: 1px solid var(--line); border-radius: 6px; font-size: 14px; line-height: 1.25;
+}
+.pick button:hover { background: var(--panel); }
+.pick button[aria-pressed="true"] { background: var(--panel); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.pick svg { height: 34px; width: 34px; }
+.pick b { font-weight: 600; } .pick span { color: var(--soft); }
+
+.stage { background: var(--panel); border-radius: 10px; padding: 22px 24px 24px; }
+.steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 0 0 18px; padding: 0; list-style: none; }
+.steps button {
+  width: 100%; text-align: left; background: none; border: 0; border-top: 3px solid var(--line);
+  padding: 8px 4px; font-size: 15px; line-height: 1.3; color: var(--soft);
+}
+.steps button.done { border-color: var(--accent); }
+.steps button[aria-current] { border-color: var(--accent); color: var(--ink); font-weight: 600; }
+.say { font-size: 21px; line-height: 1.4; min-height: 4.2em; max-width: 60ch; margin: 0 0 4px; text-wrap: pretty; }
+.say strong { font-weight: 700; }
+.verdict { display: block; font-weight: 700; }
+
+.street { display: flex; flex-wrap: wrap; align-items: stretch; min-height: 176px; }
+.lot {
+  flex: 0 0 103px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; text-align: center;
+  font-size: 14px; line-height: 1.25; transition: opacity .45s, transform .45s;
+}
+.lot svg { width: 68px; height: 84px; display: block; }
+.lot .ground { width: 100%; height: 5px; background: var(--ink); transition: background .4s; }
+.lot .tag { height: 86px; padding: 6px 0 0; color: var(--soft); }
+.lot .tag b { display: block; color: var(--ink); font-weight: 600; }
+.lot .tag em { display: block; font-style: normal; font-weight: 600; color: var(--fined-ink); font-size: 13.5px; }
+.lot.home { flex-basis: 148px; }
+.lot.home svg { width: 104px; height: 128px; }
+.lot.other { opacity: 0; transform: translateY(14px); }
+.show-others .lot.other { opacity: 1; transform: none; transition-delay: calc(var(--i) * 70ms); }
+.wall { fill: var(--wall); transition: fill .6s; } .roof { fill: var(--roof); transition: fill .6s; }
+.window { fill: var(--light); } .door { fill: var(--dark-window); transition: fill .6s; }
+.red .wall { fill: var(--fined); } .red .roof { fill: var(--fined-roof); } .red .door { fill: var(--fined-roof); }
+.other.red .wall, .other.red .roof, .other.red .door { transition-delay: calc(900ms + var(--i) * 70ms); }
+.lot em { opacity: 0; transition: opacity .5s; }
+.show-others .other.red em { opacity: 1; transition-delay: calc(1100ms + var(--i) * 70ms); }
+.home.red em { opacity: 1; }
+.pole { stroke: var(--ink); stroke-width: 1.6; } .flag { fill: var(--accent); }
+.flagpole { opacity: 0; transition: opacity .5s; } .flagged .flagpole { opacity: 1; }
+.owner { font-size: 14px; color: var(--soft); min-height: 1.5em; margin: 2px 0 0; opacity: 0; transition: opacity .5s; }
+.show-others + .owner { opacity: 1; }
+
+.ranks { margin: 20px 0 0; opacity: .0; height: 0; overflow: hidden; transition: opacity .5s; }
+.ranks.on { opacity: 1; height: auto; overflow: visible; }
+.ranks h3 { font-size: 16px; margin: 0 0 6px; }
+.rank { display: grid; grid-template-columns: 220px 1fr 116px; gap: 14px; align-items: center; font-size: 15px; padding: 5px 0; }
+.track { position: relative; height: 14px; border-radius: 7px; background: linear-gradient(to right, transparent 90%, var(--zone) 90%); box-shadow: inset 0 0 0 1px var(--line); }
+.dot { position: absolute; top: -1px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--panel); left: 0; transition: left .9s cubic-bezier(.2,.7,.2,1); }
+.rank output { font-variant-numeric: tabular-nums; }
+.axis { font-size: 14px; color: var(--soft); padding: 0; }
+.axis div:nth-child(2) { display: flex; justify-content: space-between; }
+
+.next { margin-top: 20px; background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 6px; padding: 12px 22px; font-weight: 600; }
+.next:hover { filter: brightness(1.08); }
+details { margin-top: 16px; font-size: 15px; } summary { cursor: pointer; color: var(--soft); }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; margin-top: 8px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 5px 16px 5px 0; border-bottom: 1px solid var(--line); font-weight: 400; white-space: nowrap; }
+th { color: var(--soft); }
+
+.all { margin-top: 48px; }
+.bars { margin: 20px 0 8px; }
+.bar { display: grid; grid-template-columns: 300px 1fr; gap: 14px; align-items: center; padding: 5px 0; }
+.bar .full { position: relative; height: 20px; border-radius: 0 4px 4px 0; background: var(--zone); }
+.bar .fill { height: 100%; border-radius: 0 4px 4px 0; background: var(--wall); }
+.bar.main .fill { background: var(--accent); } .bar.main > div:first-child { font-weight: 700; }
+.bar .full span { position: absolute; top: 50%; transform: translateY(-50%); margin-left: 8px; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.note { color: var(--soft); font-size: 15px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 28px 40px; margin-top: 28px; }
+.two h3 { font-size: 18px; margin: 0 0 4px; }
+footer { margin-top: 44px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 15px; color: var(--soft); }
+
+@media (max-width: 760px) {
+  main { padding: 26px 16px 40px; }
+  .pick { grid-template-columns: repeat(3, 1fr); }
+  .stage { padding: 16px 14px 18px; }
+  .steps button { font-size: 14px; padding: 6px 2px; }
+  .say { font-size: 18px; min-height: 8.4em; }
+  .lot { flex-basis: 25%; } .lot.home { flex-basis: 50%; } .lot .tag { height: 86px; }
+  .rank { grid-template-columns: 1fr auto; gap: 2px 10px; } .rank .track { grid-column: 1 / -1; order: 3; }
+  .axis > div:first-child, .axis > div:last-child { display: none; } .axis div:nth-child(2) { grid-column: 1 / -1; }
+  .bar { grid-template-columns: 1fr; gap: 2px; }
+  .two { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition-duration: 0s !important; transition-delay: 0s !important; } }
+
+/* The recorded animation shows the stage alone, then the overall result, at a fixed size. */
+.record main { max-width: none; padding: 22px 30px; }
+.record .pick, .record .next, .record details, .record .lead, .record footer, .record #choose, .record .all, .record .two { display: none; }
+.record h1 { font-size: 30px; margin-bottom: 14px; }
+.record .stage { min-height: 584px; }
+.record .say { min-height: 2.9em; max-width: none; font-size: 23px; }
+.record.result .stage { display: none; }
+.record.result .all { display: block; margin-top: 26px; }
+.record.result .all h2 { font-size: 30px; }
+.record.result .all p { font-size: 21px; max-width: none; }
+.record.result .bar { font-size: 20px; grid-template-columns: 340px 1fr; padding: 10px 0; }
+.record.result .bar .full { height: 28px; }
+.record.result .bar .full span { font-size: 20px; }
+.record.result .closing { display: block; font-weight: 700; }
+.closing { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Same Owner, Different Name</h1>
+  <p class="lead">This nursing home’s own record looks quiet. A company behind it also owns other homes, some of them fined
+    lately. Does that tell us what comes next?</p>
+
+  <h2 id="choose">Pick a home</h2>
+  <div class="pick" role="group" aria-labelledby="choose"></div>
+
+  <section class="stage" aria-label="The home you picked">
+    <ol class="steps"></ol>
+    <p class="say" aria-live="polite"></p>
+    <div class="street"></div>
+    <p class="owner"></p>
+    <div class="ranks" aria-hidden="true">
+      <h3></h3>
+      <div class="rank" data-k="stars"><div>Official stars</div><div class="track"><div class="dot"></div></div><output></output></div>
+      <div class="rank" data-k="without"><div>TabPFN-Rel, owner hidden</div><div class="track"><div class="dot"></div></div><output></output></div>
+      <div class="rank" data-k="with"><div>TabPFN-Rel, owner known</div><div class="track"><div class="dot"></div></div><output></output></div>
+      <div class="rank axis"><div></div><div><span>less likely to be fined</span><span>flagged: top 10%</span></div><div></div></div>
+    </div>
+    <button class="next" type="button"></button>
+    <details><summary>These homes as a table, with their CMS numbers</summary><div class="scroll"><table></table></div></details>
+  </section>
+
+  <section class="all">
+    <h2>One home proves nothing. Here are all <span data-t="homes"></span>.</h2>
+    <p>On 5 June 2026 these homes had a quiet record: no fine in three years, no serious problem in the past year.
+      In the next 180 days, <strong><span data-t="fined"></span> of them</strong> had a new fine made public. Each ranking
+      flags one home in ten in every state. How many of the <span data-t="fined"></span> did it flag?</p>
+    <div class="bars"></div>
+    <p class="note">Flagging one home in ten at random would find about <span data-t="random"></span>.
+      The full bar is all <span data-t="fined"></span>.</p>
+    <p class="closing">Better than the official stars, about as good as LightGBM. The owner barely helped, and most of the
+      homes later fined were not flagged.</p>
+    <div class="two">
+      <div><h3>Did the owner help?</h3><p>Barely. Knowing the owner improves the order a little, but it does not find more
+        homes. The home’s own inspections and ratings do nearly all the work.</p></div>
+      <div><h3>How often is it wrong?</h3><p>Often. Of <span data-t="flagged"></span> homes flagged,
+        <span data-t="flagged_fined"></span> had a new fine and <span data-t="flagged_clear"></span> did not. Another
+        <span data-t="missed"></span> had a new fine without being flagged.</p></div>
+    </div>
+  </section>
+
+  <footer>
+    <p>The 12 examples were drawn at random by the program: three of each outcome, among quiet homes whose largest owner is a
+      company with 4 to 14 other homes, at least one of them fined in the past year. Real outcomes are far less even, as the
+      figures above show.</p>
+    <p>No home and no owner is named. The CMS number lets anyone check the facts in the
+      <a href="https://data.cms.gov/provider-data/archived-data/nursing-homes">official nursing home archives</a>.
+      “Flagged” means more likely to show a new fine. It says nothing about the care a home gives.</p>
+  </footer>
+</main>
+
+<script>
+const DATA = {"day":"2026-06-05","examples":[{"id":"495233","state":"VA","beds":113,"stars":3,"riskier":{"stars":64,"without":90,"with":84,"lightgbm":80},"flags":{"stars":false,"without":false,"with":false,"lightgbm":false},"later":null,"others":[{"id":"265837","state":"MO","beds":69,"fined":null},{"id":"305022","state":"NH","beds":156,"fined":null},{"id":"495186","state":"VA","beds":120,"fined":{"count":2,"amount":34380,"date":"2026-01-14"}},{"id":"495275","state":"VA","beds":100,"fined":{"count":1,"amount":5712,"date":"2025-11-20"}}]},{"id":"105521","state":"FL","beds":144,"stars":1,"riskier":{"stars":99,"without":96,"with":95,"lightgbm":79},"flags":{"stars":true,"without":true,"with":true,"lightgbm":false},"later":null,"others":[{"id":"105304","state":"FL","beds":116,"fined":null},{"id":"105308","state":"FL","beds":104,"fined":null},{"id":"105310","state":"FL","beds":133,"fined":null},{"id":"105333","state":"FL","beds":116,"fined":null},{"id":"105372","state":"FL","beds":138,"fined":{"count":3,"amount":41267,"date":"2026-04-29"}},{"id":"105617","state":"FL","beds":165,"fined":null},{"id":"105670","state":"FL","beds":131,"fined":null},{"id":"105671","state":"FL","beds":110,"fined":{"count":1,"amount":46176,"date":"2025-11-20"}},{"id":"106027","state":"FL","beds":118,"fined":null},{"id":"106084","state":"FL","beds":133,"fined":null}]},{"id":"555442","state":"CA","beds":121,"stars":2,"riskier":{"stars":90,"without":93,"with":94,"lightgbm":83},"flags":{"stars":true,"without":true,"with":true,"lightgbm":false},"later":null,"others":[{"id":"055296","state":"CA","beds":51,"fined":null},{"id":"055316","state":"CA","beds":129,"fined":null},{"id":"055956","state":"CA","beds":49,"fined":null},{"id":"056052","state":"CA","beds":121,"fined":null},{"id":"555712","state":"CA","beds":52,"fined":{"count":1,"amount":14015,"date":"2026-02-25"}}]},{"id":"225216","state":"MA","beds":160,"stars":2,"riskier":{"stars":88,"without":98,"with":99,"lightgbm":99},"flags":{"stars":false,"without":true,"with":true,"lightgbm":true},"later":{"count":1,"amount":33180,"date":"2026-07-29"},"others":[{"id":"225009","state":"MA","beds":101,"fined":null},{"id":"225067","state":"MA","beds":94,"fined":null},{"id":"225137","state":"MA","beds":130,"fined":null},{"id":"225145","state":"MA","beds":123,"fined":null},{"id":"225267","state":"MA","beds":133,"fined":null},{"id":"225284","state":"MA","beds":101,"fined":{"count":3,"amount":418015,"date":"2026-03-25"}},{"id":"225324","state":"MA","beds":123,"fined":null},{"id":"225329","state":"MA","beds":106,"fined":{"count":1,"amount":47320,"date":"2025-11-20"}},{"id":"225343","state":"MA","beds":170,"fined":{"count":2,"amount":36325,"date":"2026-04-29"}},{"id":"225659","state":"MA","beds":45,"fined":null},{"id":"225749","state":"MA","beds":88,"fined":null}]},{"id":"465156","state":"UT","beds":122,"stars":4,"riskier":{"stars":34,"without":74,"with":74,"lightgbm":91},"flags":{"stars":false,"without":false,"with":false,"lightgbm":true},"later":{"count":1,"amount":41695,"date":"2026-10-28"},"others":[{"id":"465020","state":"UT","beds":72,"fined":{"count":1,"amount":11660,"date":"2025-11-20"}},{"id":"465066","state":"UT","beds":120,"fined":null},{"id":"465074","state":"UT","beds":77,"fined":null},{"id":"465088","state":"UT","beds":52,"fined":{"count":1,"amount":72510,"date":"2025-11-20"}},{"id":"465093","state":"UT","beds":84,"fined":{"count":1,"amount":15640,"date":"2026-04-29"}},{"id":"465094","state":"UT","beds":184,"fined":{"count":1,"amount":112800,"date":"2026-04-29"}},{"id":"465096","state":"UT","beds":90,"fined":null},{"id":"465097","state":"UT","beds":106,"fined":null},{"id":"465107","state":"UT","beds":80,"fined":null},{"id":"465165","state":"UT","beds":41,"fined":{"count":1,"amount":41340,"date":"2026-04-29"}},{"id":"465175","state":"UT","beds":46,"fined":null}]},{"id":"676360","state":"TX","beds":134,"stars":2,"riskier":{"stars":94,"without":85,"with":79,"lightgbm":91},"flags":{"stars":true,"without":false,"with":false,"lightgbm":true},"later":{"count":1,"amount":26810,"date":"2026-10-08"},"others":[{"id":"455001","state":"TX","beds":214,"fined":{"count":2,"amount":36945,"date":"2025-11-20"}},{"id":"455923","state":"TX","beds":120,"fined":null},{"id":"675791","state":"TX","beds":200,"fined":{"count":1,"amount":8400,"date":"2026-04-29"}},{"id":"675905","state":"TX","beds":126,"fined":{"count":1,"amount":22950,"date":"2025-07-30"}}]},{"id":"395568","state":"PA","beds":96,"stars":3,"riskier":{"stars":71,"without":99,"with":99,"lightgbm":96},"flags":{"stars":false,"without":true,"with":true,"lightgbm":true},"later":{"count":1,"amount":12735,"date":"2026-12-02"},"others":[{"id":"085032","state":"DE","beds":75,"fined":{"count":1,"amount":22925,"date":"2026-01-14"}},{"id":"215278","state":"MD","beds":31,"fined":{"count":1,"amount":31233,"date":"2025-07-30"}},{"id":"395366","state":"PA","beds":90,"fined":null},{"id":"395367","state":"PA","beds":90,"fined":null},{"id":"395375","state":"PA","beds":67,"fined":{"count":1,"amount":12735,"date":"2026-01-14"}},{"id":"395378","state":"PA","beds":94,"fined":null},{"id":"395467","state":"PA","beds":82,"fined":null},{"id":"395530","state":"PA","beds":67,"fined":{"count":2,"amount":29510,"date":"2026-01-14"}},{"id":"395916","state":"PA","beds":60,"fined":{"count":1,"amount":21645,"date":"2026-04-29"}},{"id":"396015","state":"PA","beds":64,"fined":null}]},{"id":"015386","state":"AL","beds":88,"stars":5,"riskier":{"stars":5,"without":13,"with":17,"lightgbm":17},"flags":{"stars":false,"without":false,"with":false,"lightgbm":false},"later":null,"others":[{"id":"015048","state":"AL","beds":95,"fined":null},{"id":"015127","state":"AL","beds":129,"fined":null},{"id":"015157","state":"AL","beds":97,"fined":null},{"id":"015206","state":"AL","beds":119,"fined":{"count":1,"amount":26685,"date":"2025-06-25"}},{"id":"015382","state":"AL","beds":137,"fined":null},{"id":"015434","state":"AL","beds":127,"fined":null},{"id":"015437","state":"AL","beds":102,"fined":null},{"id":"195478","state":"LA","beds":140,"fined":null},{"id":"195575","state":"LA","beds":104,"fined":null},{"id":"195637","state":"LA","beds":58,"fined":null},{"id":"345186","state":"NC","beds":160,"fined":{"count":1,"amount":26685,"date":"2025-07-30"}}]},{"id":"155727","state":"IN","beds":68,"stars":5,"riskier":{"stars":7,"without":3,"with":7,"lightgbm":11},"flags":{"stars":false,"without":false,"with":false,"lightgbm":false},"later":null,"others":[{"id":"155219","state":"IN","beds":103,"fined":null},{"id":"155242","state":"IN","beds":140,"fined":null},{"id":"155243","state":"IN","beds":122,"fined":null},{"id":"155249","state":"IN","beds":99,"fined":{"count":1,"amount":109257,"date":"2025-11-20"}},{"id":"155378","state":"IN","beds":106,"fined":null},{"id":"155426","state":"IN","beds":176,"fined":null},{"id":"155474","state":"IN","beds":73,"fined":null},{"id":"155539","state":"IN","beds":84,"fined":null},{"id":"155611","state":"IN","beds":97,"fined":null},{"id":"155637","state":"IN","beds":145,"fined":{"count":1,"amount":39485,"date":"2026-02-25"}},{"id":"155670","state":"IN","beds":104,"fined":null},{"id":"155712","state":"IN","beds":78,"fined":null},{"id":"155715","state":"IN","beds":95,"fined":null}]},{"id":"105998","state":"FL","beds":120,"stars":1,"riskier":{"stars":99,"without":97,"with":98,"lightgbm":96},"flags":{"stars":true,"without":true,"with":true,"lightgbm":true},"later":null,"others":[{"id":"075074","state":"CT","beds":64,"fined":null},{"id":"075319","state":"CT","beds":160,"fined":null},{"id":"075332","state":"CT","beds":151,"fined":null},{"id":"075414","state":"CT","beds":96,"fined":null},{"id":"105362","state":"FL","beds":79,"fined":null},{"id":"105366","state":"FL","beds":117,"fined":null},{"id":"105684","state":"FL","beds":120,"fined":null},{"id":"105692","state":"FL","beds":120,"fined":null},{"id":"105804","state":"FL","beds":79,"fined":null},{"id":"106051","state":"FL","beds":210,"fined":{"count":1,"amount":72265,"date":"2026-05-27"}},{"id":"106052","state":"FL","beds":120,"fined":null},{"id":"215212","state":"MD","beds":66,"fined":null},{"id":"215227","state":"MD","beds":61,"fined":null}]},{"id":"395901","state":"PA","beds":77,"stars":4,"riskier":{"stars":46,"without":44,"with":45,"lightgbm":33},"flags":{"stars":false,"without":false,"with":false,"lightgbm":false},"later":{"count":1,"amount":13065,"date":"2026-12-02"},"others":[{"id":"395200","state":"PA","beds":115,"fined":null},{"id":"395335","state":"PA","beds":121,"fined":null},{"id":"395363","state":"PA","beds":106,"fined":{"count":1,"amount":223355,"date":"2026-05-27"}},{"id":"395592","state":"PA","beds":98,"fined":null},{"id":"395594","state":"PA","beds":95,"fined":null},{"id":"395607","state":"PA","beds":120,"fined":null},{"id":"395610","state":"PA","beds":97,"fined":null},{"id":"395674","state":"PA","beds":120,"fined":null},{"id":"395675","state":"PA","beds":111,"fined":null},{"id":"395707","state":"PA","beds":83,"fined":null}]},{"id":"245493","state":"MN","beds":100,"stars":4,"riskier":{"stars":31,"without":98,"with":99,"lightgbm":88},"flags":{"stars":false,"without":true,"with":true,"lightgbm":false},"later":{"count":2,"amount":31725,"date":"2026-06-24"},"others":[{"id":"065420","state":"CO","beds":44,"fined":{"count":2,"amount":28730,"date":"2026-05-27"}},{"id":"245224","state":"MN","beds":72,"fined":{"count":1,"amount":21645,"date":"2026-05-27"}},{"id":"245264","state":"MN","beds":162,"fined":null},{"id":"245533","state":"MN","beds":54,"fined":null}]}],"totals":{"homes":7501,"fined":382,"caught":{"stars":51,"without":83,"with":81,"lightgbm":76},"flagged":745,"flagged_fined":81}};
+const STATES = {AL:"Alabama",AK:"Alaska",AZ:"Arizona",AR:"Arkansas",CA:"California",CO:"Colorado",CT:"Connecticut",DE:"Delaware",DC:"Washington, DC",FL:"Florida",GA:"Georgia",GU:"Guam",HI:"Hawaii",ID:"Idaho",IL:"Illinois",IN:"Indiana",IA:"Iowa",KS:"Kansas",KY:"Kentucky",LA:"Louisiana",ME:"Maine",MD:"Maryland",MA:"Massachusetts",MI:"Michigan",MN:"Minnesota",MS:"Mississippi",MO:"Missouri",MT:"Montana",NE:"Nebraska",NV:"Nevada",NH:"New Hampshire",NJ:"New Jersey",NM:"New Mexico",NY:"New York",NC:"North Carolina",ND:"North Dakota",OH:"Ohio",OK:"Oklahoma",OR:"Oregon",PA:"Pennsylvania",PR:"Puerto Rico",RI:"Rhode Island",SC:"South Carolina",SD:"South Dakota",TN:"Tennessee",TX:"Texas",UT:"Utah",VT:"Vermont",VA:"Virginia",WA:"Washington",WV:"West Virginia",WI:"Wisconsin",WY:"Wyoming"};
+const STEPS = ["Its own record", "Same owner", "The ranking", "Six months later"];
+const NEXT = ["Show the owner’s other homes", "Show how it was ranked", "Show what happened next", "Try another home"];
+const $ = (s, root = document) => root.querySelector(s);
+const money = n => "$" + n.toLocaleString("en-US");
+const day = (d, long) => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB",
+  long ? {day: "numeric", month: "long", year: "numeric", timeZone: "UTC"} : {month: "short", year: "numeric", timeZone: "UTC"});
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+// A building: one floor under 60 beds, two up to 120, three above.
+function building(beds) {
+  const floors = beds < 60 ? 1 : beds <= 120 ? 2 : 3, top = 78 - floors * 18;
+  let s = `<svg viewBox="0 0 64 80" aria-hidden="true"><g class="flagpole"><line class="pole" x1="32" x2="32" y1="${top - 9}" y2="${top - 21}"/>` +
+    `<path class="flag" d="M32.8 ${top - 21}h13l-3.5 4 3.5 4h-13z"/></g>` +
+    `<path class="roof" d="M4 ${top}L32 ${top - 10}L60 ${top}z"/><rect class="wall" x="8" y="${top}" width="48" height="${80 - top}"/>`;
+  for (let f = 0; f < floors; f++) for (let c = 0; c < 4; c++) {
+    if (f === floors - 1 && (c === 1 || c === 2)) continue;
+    s += `<rect class="window" x="${13 + c * 10.6}" y="${top + 5 + f * 18}" width="6.4" height="8"/>`;
+  }
+  return s + `<rect class="door" x="27" y="66" width="10" height="14"/></svg>`;
+}
+
+let current = DATA.examples[0], step = 0;
+
+function sentence(h, k) {
+  const where = STATES[h.state] || h.state, fined = h.others.filter(o => o.fined).length;
+  if (k === 0) return `A nursing home in ${where} with ${h.beds} beds and ${plural(h.stars, "inspection star", "inspection stars")} out of 5. ` +
+    `<strong>No fine in three years, no serious problem in the past year.</strong>`;
+  if (k === 1) return `Its largest owner, a company, also holds <strong>${h.others.length} other homes</strong>. ` +
+    `${fined === 1 ? "One of them was" : fined + " of them were"} fined in the past year.`;
+  if (k === 2) return h.flags.with
+    ? `<strong>Flagged on 5 June 2026.</strong> TabPFN-Rel ranked it among the 10% of quiet homes in ${where} most likely to show a new fine.`
+    : `<strong>Not flagged on 5 June 2026.</strong> TabPFN-Rel did not rank it among the 10% of quiet homes in ${where} most likely to show a new fine.`;
+  const fact = !h.later ? "No new fine became public by 2 December 2026."
+    : h.later.count === 1 ? `A new fine became public on ${day(h.later.date, true)}: ${money(h.later.amount)}.`
+    : `${h.later.count} new fines became public, the first on ${day(h.later.date, true)}: ${money(h.later.amount)} in total.`;
+  const right = h.flags.with === !!h.later;
+  return `${fact} <span class="verdict">${right ? "✓ The ranking was right" : "✕ The ranking was wrong"} here: ` +
+    `${h.flags.with ? "flagged" : "not flagged"}, ${h.later ? "new fine" : "no new fine"}.</span>`;
+}
+
+function draw(h) {
+  const lot = (o, cls, i, tag) => `<div class="lot ${cls}" style="--i:${i}">${building(o.beds)}<div class="ground"></div><div class="tag">${tag}</div></div>`;
+  $(".street").innerHTML = lot(h, "home", 0, `<b>${STATES[h.state] || h.state}</b>${h.beds} beds<em>${h.later ? "fined " + money(h.later.amount) : ""}</em>`) +
+    h.others.map((o, i) => lot(o, "other" + (o.fined ? " red" : ""), i, `<b>${o.state}</b>${o.beds} beds` +
+      (o.fined ? `<em>fined<br>${day(o.fined.date)}</em>` : ""))).join("");
+  $(".owner").textContent = "Same street, same owner. Red: fined in the past year. Taller: more beds.";
+  $(".ranks h3").textContent = `More likely to show a new fine than … of quiet homes in ${STATES[h.state] || h.state}`;
+  const row = (o, what, fine) => `<tr><td>${what}</td><td>${o.id}</td><td>${o.state}</td><td>${o.beds}</td><td>${fine ? `${money(fine.amount)} (latest ${day(fine.date)})` : "none"}</td></tr>`;
+  $("table").innerHTML = `<tr><th>Home</th><th>CMS number</th><th>State</th><th>Beds</th><th>Fines made public in the year to 5 June 2026</th></tr>` +
+    row(h, "Picked", null) + h.others.map(o => row(o, "Same owner", o.fined)).join("");
+}
+
+function show(id, k, keepHash) {
+  const h = DATA.examples.find(e => e.id === id) || DATA.examples[0];
+  if (h !== current || !$(".lot")) draw(h);
+  current = h; step = Math.max(0, Math.min(3, k | 0));
+  void $(".street").offsetWidth;  // start the transitions from the hidden state
+  document.querySelectorAll(".pick button").forEach(b => b.setAttribute("aria-pressed", b.dataset.id === h.id));
+  document.querySelectorAll(".steps button").forEach((b, i) => {
+    b.classList.toggle("done", i <= step);
+    i === step ? b.setAttribute("aria-current", "step") : b.removeAttribute("aria-current");
+  });
+  $(".say").innerHTML = sentence(h, step);
+  $(".street").classList.toggle("show-others", step >= 1);
+  const home = $(".lot.home");
+  home.classList.toggle("flagged", step >= 2 && h.flags.with);
+  home.classList.toggle("red", step >= 3 && !!h.later);
+  $(".ranks").classList.toggle("on", step >= 2);
+  $(".ranks").setAttribute("aria-hidden", step < 2);
+  document.querySelectorAll(".rank[data-k]").forEach(r => {
+    const v = h.riskier[r.dataset.k];
+    $(".dot", r).style.left = (step >= 2 ? v : 0) + "%";
+    $("output", r).textContent = v + "%" + (h.flags[r.dataset.k] ? " flagged" : "");
+  });
+  $(".next").textContent = NEXT[step];
+  if (!keepHash) history.replaceState(null, "", `#${h.id}/${step + 1}`);
+}
+
+$(".pick").innerHTML = DATA.examples.map(h =>
+  `<button type="button" data-id="${h.id}">${building(h.beds)}<b>${STATES[h.state] || h.state}</b><span>${h.beds} beds</span></button>`).join("");
+$(".pick").addEventListener("click", e => { const b = e.target.closest("button"); if (b) show(b.dataset.id, 0); });
+$(".steps").innerHTML = STEPS.map((s, i) => `<li><button type="button" data-i="${i}">${s}</button></li>`).join("");
+$(".steps").addEventListener("click", e => { const b = e.target.closest("button"); if (b) show(current.id, +b.dataset.i); });
+$(".next").addEventListener("click", () => {
+  if (step < 3) return show(current.id, step + 1);
+  const i = DATA.examples.indexOf(current);
+  show(DATA.examples[(i + 1) % DATA.examples.length].id, 0);
+});
+
+const T = DATA.totals, C = T.caught;
+const facts = {...T, random: Math.round(T.fined / 10), flagged_clear: T.flagged - T.flagged_fined, missed: T.fined - T.flagged_fined};
+document.querySelectorAll("[data-t]").forEach(e => { e.textContent = facts[e.dataset.t].toLocaleString("en-US"); });
+$(".bars").innerHTML = [["Official stars", C.stars], ["LightGBM on a hand-made table", C.lightgbm], ["TabPFN-Rel, owner hidden", C.without],
+  ["TabPFN-Rel, owner known", C.with, "main"]].map(([name, n, cls]) =>
+  `<div class="bar ${cls || ""}"><div>${name}</div><div class="full"><div class="fill" style="width:${100 * n / T.fined}%"></div>` +
+  `<span style="left:${100 * n / T.fined}%">${n}</span></div></div>`).join("");
+
+function fromHash() { const [id, k] = location.hash.slice(1).split("/"); show(id || DATA.examples[0].id, (k || 1) - 1, true); }
+addEventListener("hashchange", fromHash);
+if (new URLSearchParams(location.search).has("record")) document.body.classList.add("record");
+fromHash();
+</script>
+</body>
+</html>

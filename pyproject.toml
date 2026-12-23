@@ -18,6 +18,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6"]
 model = ["lightgbm>=4.5", "tabpfn-rel[api]==0.0.7"]
+demo = ["pillow>=10", "playwright>=1.45"]
 
 [build-system]
 requires = ["setuptools>=77"]
