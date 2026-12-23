@@ -73,7 +73,7 @@ For every group of homes and all the earlier dates, run `make results`. It takes
 
 ## 3. Rebuild the data
 
-This starts from the official CMS files and needs nothing from us.
+This starts from the official CMS files and needs nothing from us. On our laptop, the two commands took about five minutes.
 
 ```bash
 make data
