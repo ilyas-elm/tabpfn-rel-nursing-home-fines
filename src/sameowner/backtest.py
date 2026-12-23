@@ -17,7 +17,7 @@ from .relational import CUTS
 
 DAYS = [*flat.TRAIN[2:], flat.VALIDATION]
 SEEDS = 2
-KEPT = ["home_id", "date", "new_fine", "clean", "quiet", "spotless", "owner_homes"]
+KEPT = ["home_id", "date", "state", "new_fine", "clean", "quiet", "spotless", "owner_homes"]
 LIGHTGBM = {
     "own record": "lightgbm_own",
     "+ owner's homes": "lightgbm_owners",
@@ -43,7 +43,7 @@ def rivals(day: str, train_days: list[str], tables: Path, *, allow_test: bool = 
     for c in ["state_name", "own_profit_type"]:
         df[c] = df[c].astype("category")
     train, test = df[df.date < day], df[df.date == day]
-    out = test[KEPT].reset_index(drop=True).assign(date=day)
+    out = test.assign(state=test.state_name.astype(str), date=day)[KEPT].reset_index(drop=True)
     out = out.merge(
         flat.stars(con, day)[["home_id", "stars", "overall_stars"]], how="left", on="home_id", validate="1:1"
     )

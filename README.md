@@ -18,12 +18,15 @@ Written down before the test date was scored; the history of this file shows whe
   (severity G or worse) found in the past year. It does not matter whether the owner has other homes.
 - **Main comparison:** TabPFN-Rel on all the linked tables, plus each home's latest public values, against the official
   stars (fewest inspection stars first, ties split by overall stars).
-- **Measure:** how many homes later fined are among the 10% ranked riskiest.
+- **Measure:** how many homes later fined are among the 10% ranked riskiest **inside each state**. States fine at very
+  different rates, and CMS grades the inspection stars on a curve within each state. Comparing across states would
+  reward a model for knowing the state and punish the stars for a job they were not made for.
 - **Success:** TabPFN-Rel catches more of them than the stars, and the whole 95% interval of the difference is above zero.
   The interval resamples whole owners.
 - **Headline if it succeeds:** "Among nursing homes with a quiet record, linked public records find more future fines
-  than the official stars." The number caught by each goes next to it.
-- **Headline if it does not:** "On the final date, linked public records did not clearly beat the official stars."
+  than the official stars, even inside each state." The number caught by each goes next to it, and so does LightGBM's.
+- **Headline if it does not:** "On the final date, linked public records did not clearly beat the official stars inside
+  each state."
 
 Two more answers are given whatever they say, by the same rule: a difference counts only if its whole 95% interval is on
 one side of zero.
@@ -38,29 +41,33 @@ one side of zero.
 From December 2023 to November 2025, each scored by learning only from the dates before it. The main group has 34,370
 rows (a home can appear on several dates) and 1,927 new fines.
 
-| Ranking | Score | Homes later fined, among the 10% ranked riskiest |
-|---|---|---|
-| Official stars | 0.606 | 324 |
-| LightGBM, hand-made table with the other homes and the same latest values | 0.697 | 497 |
-| TabPFN-Rel, linked tables | 0.691 | 459 |
-| **TabPFN-Rel, linked tables + latest values** | **0.703** | **502** |
+| Ranking | Caught inside each state | Caught, whole country | Score |
+|---|---|---|---|
+| Official stars | 346 | 324 | 0.606 |
+| LightGBM, hand-made table with the other homes and the same latest values | 428 | 497 | 0.697 |
+| TabPFN-Rel, linked tables | 371 | 459 | 0.691 |
+| **TabPFN-Rel, linked tables + latest values** | **425** | **502** | **0.703** |
 
-The score is the chance that a home later fined is ranked above one that is not; 0.5 is a coin flip.
+"Caught" counts the homes later fined among the 10% ranked riskiest. The score is the chance that a home later fined is
+ranked above one that is not; 0.5 is a coin flip.
 
-- **Against the stars:** 178 more homes caught, 95% interval +133 to +225.
-- **Against LightGBM:** 5 more, −28 to +29. The score is ahead by 0.006, +0.0004 to +0.0118. About as good.
+- **Against the stars, inside each state:** 79 more homes caught, 95% interval +42 to +108. By date: +3, +20, +26, +31, +1.
+  Across the whole country it is 178 more (+133 to +225): more than half of that came from knowing which states fine more.
+- **Against LightGBM, inside each state:** 3 fewer, −32 to +26. The score is ahead by 0.006, +0.0004 to +0.0118. About
+  as good.
 - **Latest values:** TabPFN-Rel summarises each home's whole history (count, average, highest, lowest) and cannot see the
-  latest value. Adding the last public row of each of the home's own tables brings 43 more homes, +18 to +74.
+  latest value. Adding the last public row of each of the home's own tables brings 54 more homes inside each state,
+  +17 to +70.
 
 What each linked table brings, by removing one at a time, with its latest values:
 
-| Removed | Score lost | 95% interval | Fewer homes caught | 95% interval |
+| Removed | Score lost | 95% interval | Fewer caught inside each state | 95% interval |
 |---|---|---|---|---|
-| Inspections | 0.0219 | 0.0155 to 0.0279 | 54 | 21 to 92 |
-| Ratings and staffing | 0.0163 | 0.0113 to 0.0216 | 31 | 6 to 60 |
-| Own fines | 0.0031 | 0.0010 to 0.0053 | 19 | −1 to 37 |
-| Owners and their fines | 0.0020 | 0.0006 to 0.0033 | 7 | −9 to 21 |
-| Chains and their fines | 0.0000 | −0.0012 to 0.0011 | −1 | −15 to 14 |
+| Inspections | 0.0219 | 0.0155 to 0.0279 | 47 | 16 to 77 |
+| Ratings and staffing | 0.0163 | 0.0113 to 0.0216 | 34 | −1 to 56 |
+| Own fines | 0.0031 | 0.0010 to 0.0053 | 14 | −6 to 33 |
+| Owners and their fines | 0.0020 | 0.0006 to 0.0033 | 1 | −13 to 20 |
+| Chains and their fines | 0.0000 | −0.0012 to 0.0011 | −5 | −15 to 13 |
 
 The home's own records do nearly all the work. The owner link moves the score a little, too little to change who gets
 flagged. By definition nobody in this group has a recent fine, so the small loss for "own fines" says nothing about

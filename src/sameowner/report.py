@@ -59,14 +59,23 @@ def pairs(models: list[str]) -> list[tuple[str, str]]:
     return [p for p in dict.fromkeys(out) if set(p) <= set(models)]
 
 
+MAIN = ("stars", "tabpfn_all_tables_latest")
+
+
+def spread(gains: pd.DataFrame, name: str, form: str) -> pd.Series:
+    low, high = (gains[f"{name}_{end}"].map(form.format) for end in ("low", "high"))
+    return gains[name].map(form.format) + " (" + low + " to " + high + ")"
+
+
 def report(path: Path, draws: int = 1000, only: str | None = None) -> str:
-    df = pd.read_csv(path, dtype={"home_id": str, "owner_group": str})
+    df = pd.read_csv(path, dtype={"home_id": str, "owner_group": str}, keep_default_na=False, na_values=[""])
     models = [c for c in df.columns if c in NAMES or c.startswith("tabpfn_")]
     text = [
         f"{path.name}: {', '.join(sorted(df.date.unique()))}",
         (
             "score: chance that a home later fined is ranked above one that is not (0.5 is a coin flip)\n"
-            "caught: homes later fined among the 10% ranked riskiest"
+            "in state: homes later fined among the 10% ranked riskiest inside each state (the main measure)\n"
+            "overall: homes later fined among the 10% ranked riskiest in the whole country"
         ),
     ]
     for name, mask in groups(df).items():
@@ -75,30 +84,23 @@ def report(path: Path, draws: int = 1000, only: str | None = None) -> str:
         part = df[mask]
         levels, gains = score.compare(part, models, pairs(models), draws)
         text.append(f"{name}: {len(part):,} rows, {int(part.new_fine.sum()):,} new fines")
-        text.append(
-            pd.DataFrame(
-                {
-                    "model": levels.model.map(label),
-                    "score": levels.score.map("{:.3f}".format),
-                    "caught": levels.caught.map("{:.0f}".format),
-                }
-            ).to_string(index=False)
-        )
-        text.append(
-            pd.DataFrame(
-                {
-                    "comparison": gains.b.map(label) + "  minus  " + gains.a.map(label),
-                    "score": gains.score_gain.map("{:+.4f}".format),
-                    "95% interval": gains.score_low.map("{:+.4f}".format)
-                    + " to "
-                    + gains.score_high.map("{:+.4f}".format),
-                    "caught": gains.caught_gain.map("{:+.0f}".format),
-                    "95%": gains.caught_low.map("{:+.0f}".format)
-                    + " to "
-                    + gains.caught_high.map("{:+.0f}".format),
-                }
-            ).to_string(index=False)
-        )
+        main = gains[(gains.a == MAIN[0]) & (gains.b == MAIN[1])]
+        if name.startswith("MAIN") and len(main):
+            verdict = "SUCCESS" if main.in_state_low.item() > 0 else "NOT A SUCCESS"
+            gain = spread(main, "in_state", "{:+.0f}").item()
+            text.append(
+                f"Main comparison, TabPFN-Rel minus the official stars, inside each state: {gain}. {verdict}"
+            )
+        table = {"model": levels.model.map(label), "score": levels.score.map("{:.3f}".format)}
+        table |= {k.replace("_", " "): levels[k].map("{:.0f}".format) for k in ("in_state", "overall")}
+        text.append(pd.DataFrame(table).to_string(index=False))
+        table = {
+            "comparison, with 95% interval": gains.b.map(label) + "  minus  " + gains.a.map(label),
+            "score": spread(gains, "score", "{:+.4f}"),
+            "in state": spread(gains, "in_state", "{:+.0f}"),
+            "overall": spread(gains, "overall", "{:+.0f}"),
+        }
+        text.append(pd.DataFrame(table).to_string(index=False))
     return "\n\n".join(text)
 
 
