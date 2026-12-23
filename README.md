@@ -33,7 +33,40 @@ one side of zero.
 - **The owner link**, our original question: TabPFN-Rel with and without the owner tables (score, main group). If zero is
   inside the interval, we say "the owner link adds nothing we can measure".
 
-The results on the five earlier dates: `make results`.
+## On five earlier dates
+
+From December 2023 to November 2025, each scored by learning only from the dates before it. The main group has 34,370
+rows (a home can appear on several dates) and 1,927 new fines.
+
+| Ranking | Score | Homes later fined, among the 10% ranked riskiest |
+|---|---|---|
+| Official stars | 0.606 | 324 |
+| LightGBM, hand-made table with the other homes and the same latest values | 0.697 | 497 |
+| TabPFN-Rel, linked tables | 0.691 | 459 |
+| **TabPFN-Rel, linked tables + latest values** | **0.703** | **502** |
+
+The score is the chance that a home later fined is ranked above one that is not; 0.5 is a coin flip.
+
+- **Against the stars:** 178 more homes caught, 95% interval +133 to +225.
+- **Against LightGBM:** 5 more, −28 to +29. The score is ahead by 0.006, +0.0004 to +0.0118. About as good.
+- **Latest values:** TabPFN-Rel summarises each home's whole history (count, average, highest, lowest) and cannot see the
+  latest value. Adding the last public row of each of the home's own tables brings 43 more homes, +18 to +74.
+
+What each linked table brings, by removing one at a time, with its latest values:
+
+| Removed | Score lost | 95% interval | Fewer homes caught | 95% interval |
+|---|---|---|---|---|
+| Inspections | 0.0219 | 0.0155 to 0.0279 | 54 | 21 to 92 |
+| Ratings and staffing | 0.0163 | 0.0113 to 0.0216 | 31 | 6 to 60 |
+| Own fines | 0.0031 | 0.0010 to 0.0053 | 19 | −1 to 37 |
+| Owners and their fines | 0.0020 | 0.0006 to 0.0033 | 7 | −9 to 21 |
+| Chains and their fines | 0.0000 | −0.0012 to 0.0011 | −1 | −15 to 14 |
+
+The home's own records do nearly all the work. The owner link moves the score a little, too little to change who gets
+flagged. Homes in this group have no recent fine, and the stars already include past fines and inspections, so a small
+loss for "own fines" does not mean that fines do not matter.
+
+`make results` recomputes all of this, with more groups, from the saved predictions.
 ## Rebuild the data
 
 Python 3.11 or 3.12.
