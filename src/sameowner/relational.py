@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import hashlib
 import os
+import time
+from collections.abc import Callable
 from pathlib import Path
 
 import pandas as pd
@@ -167,6 +169,31 @@ def predict_earlier(
     )
 
 
+def stored_run(
+    path: Path,
+    run: Callable[[], pd.Series],
+    transient: tuple[type[Exception], ...],
+    tries: int = 4,
+    wait: float = 20,
+) -> pd.Series:
+    """Run once and keep the result, trying again if the connection drops. A restart reads finished runs back."""
+    if path.exists():
+        return pd.read_parquet(path)["prediction"]
+    for attempt in range(1, tries + 1):
+        try:
+            result = run()
+            break
+        except transient as error:
+            if attempt == tries:
+                raise
+            print(f"{path.stem}: {type(error).__name__}, trying again", flush=True)
+            time.sleep(wait * attempt)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    result.rename("prediction").to_frame().to_parquet(path.with_suffix(".part"), index=False)
+    path.with_suffix(".part").replace(path)
+    return result.rename("prediction")
+
+
 def predict_final(
     day: str,
     train_days: list[str],
@@ -176,6 +203,7 @@ def predict_final(
     work: Path = Path("data/rel"),
 ) -> pd.DataFrame:
     """One averaged prediction per (variant, latest) pair, in columns numbered as given. Uses tokens."""
+    import httpx
     from relarena_core.dataset import concat_tables
     from tabpfn_rel import PredictiveContext
 
@@ -190,11 +218,21 @@ def predict_final(
         raise ValueError(f"TabPFN-Rel would learn from {used}, not from {train_days}")
     out = pd.DataFrame({"home_id": home_ids(context, split.eval_table.df)})
     con = flat.connect(tables)
+    folder = work / f"final_{day}" / data_version(tables)
     for i, (variant, latest) in enumerate(variants):
-        db, runs = cut_tables(split.db_state, CUTS[variant]), []
-        for seed in range(seeds):
+        db = cut_tables(split.db_state, CUTS[variant])
+
+        def run(seed: int, variant=variant, latest=latest, db=db) -> pd.Series:
             model = make_model(context, con, variant, latest, work / "cache", phase="outer")
             model.fit(context.task, db, train, None, seed=seed)
-            runs.append(pd.Series(model.predict(context.task, db, split.eval_table)))
+            return pd.Series(model.predict(context.task, db, split.eval_table))
+
+        name = f"{variant.replace(' ', '_')}{'_latest' if latest else ''}"
+        runs = [
+            stored_run(
+                folder / f"{name}_{seed}.parquet", lambda seed=seed: run(seed), (httpx.TransportError,)
+            )
+            for seed in range(seeds)
+        ]
         out[i] = pd.concat(runs, axis=1).mean(axis=1)
     return out

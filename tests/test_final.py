@@ -50,3 +50,27 @@ def test_gain_interval_sees_a_real_gain_and_no_gain():
 def test_homes_tied_at_the_cut_count_for_their_average():
     y, same = np.array([1.0, 0, 0, 0, 1, 0, 0, 0, 0, 0]), np.zeros(10)
     assert score.weighted_caught(y, *score.presort(same), np.ones(10)) == pytest.approx(0.2)
+
+
+def test_a_dropped_connection_is_retried_and_finished_runs_are_kept(tmp_path):
+    calls = []
+
+    def run():
+        calls.append(1)
+        if len(calls) == 1:
+            raise ConnectionError
+        return pd.Series([0.1, 0.9])
+
+    path = tmp_path / "runs" / "a_0.parquet"
+    first = relational.stored_run(path, run, (ConnectionError,), wait=0)
+    again = relational.stored_run(path, run, (ConnectionError,), wait=0)
+    assert len(calls) == 2 and first.equals(again)
+    with pytest.raises(ConnectionError):
+        relational.stored_run(
+            tmp_path / "b.parquet",
+            lambda: (_ for _ in ()).throw(ConnectionError()),
+            (ConnectionError,),
+            tries=2,
+            wait=0,
+        )
+    assert not (tmp_path / "b.parquet").exists()
