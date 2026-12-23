@@ -4,14 +4,44 @@ When a US nursing home is fined, the public list shows it months after the inspe
 public records of about 15,000 homes and asks which ones will show a new fine in the next 180 days.
 
 **The original question was the owner link:** does knowing the owner's other homes warn us about a home whose own record
-looks clean? On earlier dates the answer is: barely. So the main comparison is now a wider one: among homes with a quiet
+looks clean? On earlier dates the answer was: barely. So the main comparison became a wider one: among homes with a quiet
 record, do the linked records point to future fines better than the official stars?
 
-Work in progress: the data, its checks and the results on five earlier dates are here. The final test has not been run.
+**The answer, on a date scored once:**
+
+- Yes. Among nursing homes with a quiet record, linked public records find more future fines than the official stars, even
+  inside each state: 81 of 382, against 51 for the stars. LightGBM on a careful hand-made table finds 76, about as good.
+- The owner link improves the ranking a little, but does not find more homes.
+- The home's own inspections and ratings do nearly all the work.
+
+## The final test
+
+5 June 2026, scored once, under the rules in the next section. 7,501 homes with a quiet record; 382 of them had a new fine
+made public in the following 180 days.
+
+| Ranking | Caught inside each state | Caught, whole country | Score |
+|---|---|---|---|
+| Official stars | 51 | 51 | 0.574 |
+| LightGBM, hand-made table with the other homes and the same latest values | 76 | 89 | 0.668 |
+| **TabPFN-Rel, linked tables + latest values** | **81** | **86** | **0.668** |
+| TabPFN-Rel, the same without the owner tables | 83 | 87 | 0.660 |
+
+"Caught" counts the homes later fined among the 10% ranked riskiest. The score is the chance that a home later fined is
+ranked above one that is not; 0.5 is a coin flip.
+
+- **Main comparison:** 30 more homes caught than with the stars, 95% interval +18 to +46. A success by the rule below.
+- **Against LightGBM:** 5 more homes, −9 to +19; score −0.0005, −0.0150 to +0.0123. About as good.
+- **The owner link:** the score gains 0.0072, +0.0033 to +0.0111, so by the rule below it counts. It is small: the number
+  of homes caught does not move (2 fewer, −8 to +8), LightGBM gains nothing from the owner's homes, and running the same
+  model again shifts the score by up to 0.008.
+
+**Where it did not help.** Among all 14,739 homes, including those with a recent fine, LightGBM ranks better than
+TabPFN-Rel: 0.812 against 0.802, a gap of 0.0099 (0.0049 to 0.0150). Among quiet homes, four in five of those later fined
+are not in the riskiest 10% of any ranking here.
 
 ## Fixed before the final test
 
-Written down before the test date was scored; the history of this file shows when.
+Written down before the test date was scored; the history of this file shows when. Kept as it was.
 
 - **Test date:** 5 June 2026, scored once. New fines are those first public in the following 180 days.
 - **Main group:** homes with no fine or payment denial for an inspection of the past three years, and no serious problem
@@ -47,9 +77,6 @@ rows (a home can appear on several dates) and 1,927 new fines.
 | LightGBM, hand-made table with the other homes and the same latest values | 428 | 497 | 0.697 |
 | TabPFN-Rel, linked tables | 371 | 459 | 0.691 |
 | **TabPFN-Rel, linked tables + latest values** | **425** | **502** | **0.703** |
-
-"Caught" counts the homes later fined among the 10% ranked riskiest. The score is the chance that a home later fined is
-ranked above one that is not; 0.5 is a coin flip.
 
 - **Against the stars, inside each state:** 79 more homes caught, 95% interval +42 to +108. By date: +3, +20, +26, +31, +1.
   Across the whole country it is 178 more (+133 to +225): more than half of that came from knowing which states fine more.
