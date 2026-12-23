@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 284" role="img" aria-label="Homes later fined found by each ranking, out of 382" font-family="'Avenir Next', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" fill="#14273a">
+<rect x=".5" y=".5" width="799" height="283" rx="10" fill="#f8fafc" stroke="#c3d0db"/>
+<text x="24" y="40" font-size="22" font-weight="700">382 quiet homes had a new fine. Who found them?</text>
+<text x="24" y="66" font-size="17" fill="#4b6074">Each ranking flags one home in ten, out of 7,501. All of them miss most fined homes.</text>
+<text x="24" y="112" font-size="17" font-weight="400">Picked at random</text>
+<path fill="#c3d0db" d="M270 92h163.2q4 0 4 4v20q0 4 -4 4h-163.2z"/>
+<text x="447.2" y="113" font-size="19" font-weight="700">38</text>
+<text x="24" y="156" font-size="17" font-weight="400">Official stars</text>
+<path fill="#54779a" d="M270 136h220.4q4 0 4 4v20q0 4 -4 4h-220.4z"/>
+<text x="504.4" y="157" font-size="19" font-weight="700">51</text>
+<text x="24" y="200" font-size="17" font-weight="400">LightGBM, hand-made table</text>
+<path fill="#54779a" d="M270 180h330.4q4 0 4 4v20q0 4 -4 4h-330.4z"/>
+<text x="614.4" y="201" font-size="19" font-weight="700">76</text>
+<text x="24" y="244" font-size="17" font-weight="700">TabPFN-Rel, linked tables</text>
+<path fill="#1f5f99" d="M270 224h352.4q4 0 4 4v20q0 4 -4 4h-352.4z"/>
+<text x="636.4" y="245" font-size="19" font-weight="700">81</text>
+</svg>

@@ -117,10 +117,10 @@ def make_model(context, con, variant: str, latest: bool, cache: Path, phase: str
 
 
 def earlier(day: str, tables: Path, work: Path = Path("data/rel")):
-    from tabpfn_rel import PredictiveContext
-
     if day >= flat.TEST:
         raise PermissionError(f"{day} is the final test date; it is scored once, by the final run")
+    from tabpfn_rel import PredictiveContext
+
     context = PredictiveContext.from_yaml(
         write_task(work / day, {"val_timestamp": day}), data_dir=tables, data_version=data_version(tables)
     )

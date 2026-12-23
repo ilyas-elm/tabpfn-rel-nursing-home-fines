@@ -1,4 +1,4 @@
-"""The final comparison: one date, scored once, with everything fixed in advance (see "Fixed before the final test" in the README).
+"""The final comparison: one date, scored once, with everything fixed in advance (see "Fixed before the final test" in docs/appendix.md).
 
   python -m sameowner.final --rehearse     same steps on an earlier date
   python -m sameowner.final --final-test   the real one; refuses to run twice or on uncommitted code

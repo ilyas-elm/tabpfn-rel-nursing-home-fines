@@ -8,7 +8,8 @@ check:  ## prove that no row knows the future
 	$(PYTHON) -m sameowner.leakcheck
 results:  ## recompute every number from the saved predictions, without a token
 	$(PYTHON) -m sameowner.report
-demo:   ## rebuild the demo page from the tables and the saved predictions, then record the animation
+demo:   ## rebuild the pictures and the demo page from the tables and the saved predictions, then record the animation
+	$(PYTHON) -m sameowner.pictures
 	$(PYTHON) -m sameowner.demo
 	$(PYTHON) -m sameowner.record
 test:

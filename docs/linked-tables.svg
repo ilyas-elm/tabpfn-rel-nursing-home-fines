@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 508" role="img" aria-label="Records linked to each nursing home, and how much each one helped" font-family="'Avenir Next', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" fill="#14273a">
+<rect x=".5" y=".5" width="799" height="507" rx="10" fill="#f8fafc" stroke="#c3d0db"/>
+<text x="24" y="40" font-size="22" font-weight="700">What is linked to each home</text>
+<text x="24" y="66" font-size="17" fill="#4b6074">The thicker the line, the more that record helped the ranking.</text>
+<path fill="none" stroke="#1f5f99" stroke-width="21.9" d="M260 142C311.0 142 311.0 262 362 262"/>
+<path fill="none" stroke="#1f5f99" stroke-width="16.3" d="M260 252C311.0 252 311.0 286 362 286"/>
+<path fill="none" stroke="#1f5f99" stroke-width="3.1" d="M260 362C311.0 362 311.0 304 362 304"/>
+<path fill="none" stroke="#1f5f99" stroke-width="2.0" d="M540 180C489.0 180 489.0 270 438 270"/>
+<path fill="none" stroke="#1f5f99" stroke-width="2" stroke-dasharray="2 7" d="M540 352C489.0 352 489.0 300 438 300"/>
+<rect x="24" y="106" width="236" height="72" rx="8" fill="#e6edf3"/>
+<text x="40" y="136" font-size="19" font-weight="700">Its inspections</text>
+<text x="40" y="160" font-size="16" fill="#4b6074">928,000 problems found</text>
+<rect x="24" y="216" width="236" height="72" rx="8" fill="#e6edf3"/>
+<text x="40" y="246" font-size="19" font-weight="700">Its ratings and staffing</text>
+<text x="40" y="270" font-size="16" fill="#4b6074">298,000 quarterly records</text>
+<rect x="24" y="326" width="236" height="72" rx="8" fill="#e6edf3"/>
+<text x="40" y="356" font-size="19" font-weight="700">Its own fines</text>
+<text x="40" y="380" font-size="16" fill="#4b6074">44,000 penalties</text>
+<g transform="translate(340 164.0) scale(1.9)"><path fill="#34526f" d="M4 30L32 20L60 30z"/><rect fill="#54779a" x="8" y="30" width="48" height="50"/><rect fill="#ffe3a1" x="13.0" y="35" width="6.4" height="8"/><rect fill="#ffe3a1" x="23.6" y="35" width="6.4" height="8"/><rect fill="#ffe3a1" x="34.2" y="35" width="6.4" height="8"/><rect fill="#ffe3a1" x="44.8" y="35" width="6.4" height="8"/><rect fill="#ffe3a1" x="13.0" y="53" width="6.4" height="8"/><rect fill="#ffe3a1" x="44.8" y="53" width="6.4" height="8"/><rect fill="#3e5f7f" x="27" y="66" width="10" height="14"/></g>
+<rect x="330" y="316" width="140" height="6" fill="#14273a"/>
+<text x="400" y="348" font-size="19" font-weight="700" text-anchor="middle">One home</text>
+<rect x="540" y="98" width="236" height="160" rx="8" fill="#e6edf3"/>
+<text x="556" y="128" font-size="19" font-weight="700">Its owners</text>
+<text x="556" y="152" font-size="16" fill="#4b6074">about 16,000 owners</text>
+<g transform="translate(556 164.4) scale(0.72)"><path fill="#861b1b" d="M4 48L32 38L60 48z"/><rect fill="#c22f2f" x="8" y="48" width="48" height="32"/><rect fill="#ffe3a1" x="13.0" y="53" width="6.4" height="8"/><rect fill="#ffe3a1" x="44.8" y="53" width="6.4" height="8"/><rect fill="#3e5f7f" x="27" y="66" width="10" height="14"/></g>
+<g transform="translate(604 164.4) scale(0.72)"><path fill="#34526f" d="M4 30L32 20L60 30z"/><rect fill="#54779a" x="8" y="30" width="48" height="50"/><rect fill="#ffe3a1" x="13.0" y="35" width="6.4" height="8"/><rect fill="#ffe3a1" x="23.6" y="35" width="6.4" height="8"/><rect fill="#ffe3a1" x="34.2" y="35" width="6.4" height="8"/><rect fill="#ffe3a1" x="44.8" y="35" width="6.4" height="8"/><rect fill="#ffe3a1" x="13.0" y="53" width="6.4" height="8"/><rect fill="#ffe3a1" x="44.8" y="53" width="6.4" height="8"/><rect fill="#3e5f7f" x="27" y="66" width="10" height="14"/></g>
+<g transform="translate(652 164.4) scale(0.72)"><path fill="#861b1b" d="M4 48L32 38L60 48z"/><rect fill="#c22f2f" x="8" y="48" width="48" height="32"/><rect fill="#ffe3a1" x="13.0" y="53" width="6.4" height="8"/><rect fill="#ffe3a1" x="44.8" y="53" width="6.4" height="8"/><rect fill="#3e5f7f" x="27" y="66" width="10" height="14"/></g>
+<g transform="translate(700 164.4) scale(0.72)"><path fill="#34526f" d="M4 30L32 20L60 30z"/><rect fill="#54779a" x="8" y="30" width="48" height="50"/><rect fill="#ffe3a1" x="13.0" y="35" width="6.4" height="8"/><rect fill="#ffe3a1" x="23.6" y="35" width="6.4" height="8"/><rect fill="#ffe3a1" x="34.2" y="35" width="6.4" height="8"/><rect fill="#ffe3a1" x="44.8" y="35" width="6.4" height="8"/><rect fill="#ffe3a1" x="13.0" y="53" width="6.4" height="8"/><rect fill="#ffe3a1" x="44.8" y="53" width="6.4" height="8"/><rect fill="#3e5f7f" x="27" y="66" width="10" height="14"/></g>
+<rect x="556" y="222" width="192" height="4" fill="#14273a"/>
+<text x="556" y="246" font-size="15" fill="#4b6074">their other homes, their fines</text>
+<rect x="540" y="278" width="236" height="160" rx="8" fill="#e6edf3"/>
+<text x="556" y="308" font-size="19" font-weight="700">Its chain</text>
+<text x="556" y="332" font-size="16" fill="#4b6074">about 900 chains</text>
+<g transform="translate(556 344.4) scale(0.72)"><path fill="#34526f" d="M4 48L32 38L60 48z"/><rect fill="#54779a" x="8" y="48" width="48" height="32"/><rect fill="#ffe3a1" x="13.0" y="53" width="6.4" height="8"/><rect fill="#ffe3a1" x="44.8" y="53" width="6.4" height="8"/><rect fill="#3e5f7f" x="27" y="66" width="10" height="14"/></g>
+<g transform="translate(604 344.4) scale(0.72)"><path fill="#861b1b" d="M4 30L32 20L60 30z"/><rect fill="#c22f2f" x="8" y="30" width="48" height="50"/><rect fill="#ffe3a1" x="13.0" y="35" width="6.4" height="8"/><rect fill="#ffe3a1" x="23.6" y="35" width="6.4" height="8"/><rect fill="#ffe3a1" x="34.2" y="35" width="6.4" height="8"/><rect fill="#ffe3a1" x="44.8" y="35" width="6.4" height="8"/><rect fill="#ffe3a1" x="13.0" y="53" width="6.4" height="8"/><rect fill="#ffe3a1" x="44.8" y="53" width="6.4" height="8"/><rect fill="#3e5f7f" x="27" y="66" width="10" height="14"/></g>
+<g transform="translate(652 344.4) scale(0.72)"><path fill="#34526f" d="M4 48L32 38L60 48z"/><rect fill="#54779a" x="8" y="48" width="48" height="32"/><rect fill="#ffe3a1" x="13.0" y="53" width="6.4" height="8"/><rect fill="#ffe3a1" x="44.8" y="53" width="6.4" height="8"/><rect fill="#3e5f7f" x="27" y="66" width="10" height="14"/></g>
+<g transform="translate(700 344.4) scale(0.72)"><path fill="#34526f" d="M4 30L32 20L60 30z"/><rect fill="#54779a" x="8" y="30" width="48" height="50"/><rect fill="#ffe3a1" x="13.0" y="35" width="6.4" height="8"/><rect fill="#ffe3a1" x="23.6" y="35" width="6.4" height="8"/><rect fill="#ffe3a1" x="34.2" y="35" width="6.4" height="8"/><rect fill="#ffe3a1" x="44.8" y="35" width="6.4" height="8"/><rect fill="#ffe3a1" x="13.0" y="53" width="6.4" height="8"/><rect fill="#ffe3a1" x="44.8" y="53" width="6.4" height="8"/><rect fill="#3e5f7f" x="27" y="66" width="10" height="14"/></g>
+<rect x="556" y="402" width="192" height="4" fill="#14273a"/>
+<text x="556" y="426" font-size="15" fill="#4b6074">their other homes, their fines</text>
+<text x="24" y="466" font-size="15" fill="#4b6074">Line width: score lost when the record is taken away, on five earlier dates.</text>
+<text x="24" y="487" font-size="15" fill="#4b6074">Dotted: no loss. These homes have no recent fine, so their own fines say little.</text>
+</svg>

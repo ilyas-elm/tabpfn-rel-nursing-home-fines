@@ -1,145 +1,106 @@
 # Same Owner, Different Name
 
+### A nursing home's record can look quiet while a fine is already on its way. We taught a model to spot the signs in public records.
+
 ![The demo: a nursing home with a quiet record, its owner's other homes, how it was ranked on 5 June 2026, and what happened six months later. One ranking was right, one was wrong, then the overall result.](docs/demo.gif)
 
-The animation is a recording of the [demo page](docs/index.html), one file that opens in any browser: pick a home with a
-quiet record, see its owner's other homes, then what happened. Its 12 examples were drawn at random, and the ranking is
-wrong in six of them. No home and no owner is named.
+**▶ [Try the demo](docs/index.html).** Pick a real home, meet its owner's other homes, then see what happened next. It takes one minute, and we kept the cases we got wrong.
 
-When a US nursing home is fined, the public list shows it months after the inspection. This project reads the linked
-public records of about 15,000 homes and asks which ones will show a new fine in the next 180 days.
+On 5 June 2026, 7,501 US nursing homes had a quiet record: no fine in three years, no serious problem in the past year. Over the next six months, 382 of them had a new fine made public.
 
-**The original question was the owner link:** does knowing the owner's other homes warn us about a home whose own record
-looks clean? On earlier dates the answer was: barely. So the main comparison became a wider one: among homes with a quiet
-record, do the linked records point to future fines better than the official stars?
+For 203 of those 382, **the inspection behind the fine had already taken place**. The public just could not see the fine yet.
 
-**The answer, on a date scored once:**
+So we asked: could the records that *were* public that day have pointed to these homes?
 
-- Yes. Among nursing homes with a quiet record, linked public records find more future fines than the official stars, even
-  inside each state: 81 of 382, against 51 for the stars. LightGBM on a careful hand-made table finds 76, about as good.
-- The owner link improves the ranking a little, but does not find more homes.
-- The home's own inspections and ratings do nearly all the work.
+## The answer in three lines
 
-## The final test
+- **Yes, and better than the official stars.** When each flags one home in ten, our ranking finds 81 of the 382. The stars find 51.
+- **The clue we were betting on turned out to be weak.** Knowing the owner's other homes improves the ranking a little, but finds no extra homes.
+- **The best clues were in the home's own file**: its inspections, ratings and staffing, linked together and read as one story.
 
-5 June 2026, scored once, under the rules in the next section. 7,501 homes with a quiet record; 382 of them had a new fine
-made public in the following 180 days.
+## Why it matters
 
-| Ranking | Caught inside each state | Caught, whole country | Score |
-|---|---|---|---|
-| Official stars | 51 | 51 | 0.574 |
-| LightGBM, hand-made table with the other homes and the same latest values | 76 | 89 | 0.668 |
-| **TabPFN-Rel, linked tables + latest values** | **81** | **86** | **0.668** |
-| TabPFN-Rel, the same without the owner tables | 83 | 87 | 0.660 |
+Imagine choosing a nursing home for your mother. You look it up on the official website. No recent fines, decent stars. You feel reassured.
 
-"Caught" counts the homes later fined among the 10% ranked riskiest. The score is the chance that a home later fined is
-ranked above one that is not; 0.5 is a coin flip.
+What the page cannot tell you is that fines arrive late. Typically, about five months pass between an inspection and the day its fine becomes public. During that time, the record looks quiet.
 
-- **Main comparison:** 30 more homes caught than with the stars, 95% interval +18 to +46. A success by the rule below.
-- **Against LightGBM:** 5 more homes, −9 to +19; score −0.0005, −0.0150 to +0.0123. About as good.
-- **The owner link:** the score gains 0.0072, +0.0033 to +0.0111, so by the rule below it counts. It is small: the number
-  of homes caught does not move (2 fewer, −8 to +8), LightGBM gains nothing from the owner's homes, and running the same
-  model again shifts the score by up to 0.008.
+The clues are not secret. They are scattered: inspections in one file, ratings in another, fines in a third, owners in a fourth. And one company can own ten homes under ten different names, with nothing on the front door to tell you.
 
-**Where it did not help.** Among all 14,739 homes, including those with a recent fine, LightGBM ranks better than
-TabPFN-Rel: 0.812 against 0.802, a gap of 0.0099 (0.0049 to 0.0150). Among quiet homes, every ranking here
-misses at least three in four of the homes later fined.
+Each file says a little. We wanted to know what they say together.
 
-## Fixed before the final test
+## The idea: follow the links
 
-Written down before the test date was scored; the history of this file shows when. Kept as it was.
+We took 57 editions of the official files, published between January 2022 and December 2026, and connected them. Every home is now linked to its inspections, its ratings, its fines, its owners, and the other homes those owners hold.
 
-- **Test date:** 5 June 2026, scored once. New fines are those first public in the following 180 days.
-- **Main group:** homes with no fine or payment denial for an inspection of the past three years, and no serious problem
-  (severity G or worse) found in the past year. It does not matter whether the owner has other homes.
-- **Main comparison:** TabPFN-Rel on all the linked tables, plus each home's latest public values, against the official
-  stars (fewest inspection stars first, ties split by overall stars).
-- **Measure:** how many homes later fined are among the 10% ranked riskiest **inside each state**. States fine at very
-  different rates, and CMS grades the inspection stars on a curve within each state. Comparing across states would
-  reward a model for knowing the state and punish the stars for a job they were not made for.
-- **Success:** TabPFN-Rel catches more of them than the stars, and the whole 95% interval of the difference is above zero.
-  The interval resamples whole owners.
-- **Headline if it succeeds:** "Among nursing homes with a quiet record, linked public records find more future fines
-  than the official stars, even inside each state." The number caught by each goes next to it, and so does LightGBM's.
-- **Headline if it does not:** "On the final date, linked public records did not clearly beat the official stars inside
-  each state."
+![One home in the middle. Thick lines link it to its inspections and to its ratings and staffing. Thin lines link it to its own fines and to its owners, with their other homes. A dotted line links it to its chain.](docs/linked-tables.svg)
 
-Two more answers are given whatever they say, by the same rule: a difference counts only if its whole 95% interval is on
-one side of zero.
+Most prediction tools cannot read a web like this. Someone first has to flatten it, by hand, into one giant spreadsheet. **TabPFN-Rel**, the model we used, is built to read linked tables directly.
 
-- **Against LightGBM**, the strong rival, on a hand-made table with the same latest values and the other homes of the
-  owner and chain (score, main group). If zero is inside the interval, we say "about as good", never "better".
-- **The owner link**, our original question: TabPFN-Rel with and without the owner tables (score, main group). If zero is
-  inside the interval, we say "the owner link adds nothing we can measure".
+One detail we want to be open about. The path from a home to its owner, to the owner's other homes, to their fines is too long for the model to follow. So we attached a copy of each fine to the owners the home had on the day the fine became public.
 
-## On five earlier dates
+## The result
 
-From December 2023 to November 2025, each scored by learning only from the dates before it. The main group has 34,370
-rows (a home can appear on several dates) and 1,927 new fines.
+![Homes later fined found by each ranking, out of 382: picked at random 38, official stars 51, LightGBM on a hand-made table 76, TabPFN-Rel on linked tables 81.](docs/result.svg)
 
-| Ranking | Caught inside each state | Caught, whole country | Score |
-|---|---|---|---|
-| Official stars | 346 | 324 | 0.606 |
-| LightGBM, hand-made table with the other homes and the same latest values | 428 | 497 | 0.697 |
-| TabPFN-Rel, linked tables | 371 | 459 | 0.691 |
-| **TabPFN-Rel, linked tables + latest values** | **425** | **502** | **0.703** |
+Here is what that means in practice. Take 100 homes with a quiet record:
 
-- **Against the stars, inside each state:** 79 more homes caught, 95% interval +42 to +108. By date: +3, +20, +26, +31, +1.
-  Across the whole country it is 178 more (+133 to +225): more than half of that came from knowing which states fine more.
-- **Against LightGBM, inside each state:** 3 fewer, −32 to +26. The score is ahead by 0.006, +0.0004 to +0.0118. About
-  as good.
-- **Latest values:** TabPFN-Rel summarises each home's whole history (count, average, highest, lowest) and cannot see the
-  latest value. Adding the last public row of each of the home's own tables brings 54 more homes inside each state,
-  +17 to +70.
+| How you pick the 100 homes | Homes with a new fine within six months |
+|---|---|
+| At random | about 5 |
+| With the official stars | about 7 |
+| With LightGBM, our strongest rival | about 10 |
+| **With our ranking** | **about 11** |
 
-What each linked table brings, by removing one at a time, with its latest values:
+That is 30 more homes found than with the stars, and between 18 and 46 more once we allow for luck.
 
-| Removed | Score lost | 95% interval | Fewer caught inside each state | 95% interval |
-|---|---|---|---|---|
-| Inspections | 0.0219 | 0.0155 to 0.0279 | 47 | 16 to 77 |
-| Ratings and staffing | 0.0163 | 0.0113 to 0.0216 | 34 | −1 to 56 |
-| Own fines | 0.0031 | 0.0010 to 0.0053 | 14 | −6 to 33 |
-| Owners and their fines | 0.0020 | 0.0006 to 0.0033 | 1 | −13 to 20 |
-| Chains and their fines | 0.0000 | −0.0012 to 0.0011 | −5 | −15 to 13 |
+The contest was fair. States fine at very different rates, so a model could look clever just by knowing the map. We removed that advantage: every ranking had to flag one home in ten *inside each state*.
 
-The home's own records do nearly all the work. The owner link moves the score a little, too little to change who gets
-flagged. By definition nobody in this group has a recent fine, so the small loss for "own fines" says nothing about
-homes that were fined lately.
+The rival was serious too. **LightGBM** is a widely used prediction tool, and it found 76 homes. That is too close to our 81 to separate, so we call it a tie. The difference is the preparation: LightGBM worked from 108 columns, all prepared by hand. TabPFN-Rel read the linked tables and needed only 19 of those columns.
 
-`make results` recomputes all of this, with more groups, from the saved predictions.
-## Rebuild the data
+## The twist
 
-Python 3.11 or 3.12.
+The project is named after a hunch: if an owner's other homes were fined, this one could be next.
 
-```bash
-pip install -e ".[dev]"
-make data    # official CMS archives -> data/tables
-make check   # rebuild without the later files and compare
-make test
-make results # recompute the results from the saved predictions, no account needed
-make demo    # rebuild the demo page and its animation: pip install -e ".[demo]", and Google Chrome
-```
+It is a good story. The data did not support it.
 
-The predictions on earlier dates come from `python -m sameowner.backtest`. TabPFN-Rel runs on Prior Labs' servers and
-needs an account (`pip install -e ".[model]"` and a token in `TABPFN_TOKEN`); the stars and LightGBM do not.
+To test the hunch, we took the records away one at a time and measured what the ranking lost. Look at the picture again: each line is as thick as that loss. Without the inspections, the ranking suffers. Without the owners, it hardly notices.
 
-## How facts are dated
+We could have hidden this. We think it is the most useful thing we learned: **to know what may come next for a home, read its own file before you look up its owner.** Linked tables made that easy to test. Remove one table, run again, compare.
 
-Every row carries the date of the first monthly CMS archive that shows it. CMS's own "Penalty Date" is the inspection
-date, months before anyone outside could see the fine. `make check` hides all archives after a date, rebuilds every
-table, and requires each earlier row to be identical.
+## Why you can trust these numbers
 
-What counts as a new fine:
+Predicting the past is easy if you peek. So we made peeking impossible, then checked.
 
-- a changed amount is the same fine;
-- a further fine for an inspection already fined in public is not new: in November 2025 CMS split about 700 old fines in two;
-- weekly fines for missing Covid reports (June 2020 to early 2024) are kept in a separate table.
+- **We only used what the public could see.** Every fact carries the date of the first official file that showed it. The date printed on a fine is the inspection date, months before anyone outside could know.
+- **We tested for leaks.** We hide all the later files, rebuild everything, and require every earlier row to be identical. The check is set to run each time the code changes.
+- **We fixed the rules first.** The main comparison and the definition of success were written down before the final test.
+- **We took one shot.** The final date was scored once. No second try, no choosing the best run.
 
-Owners are people or companies holding a share of the home. CMS changed its ownership form in the May 2026 edition and
-many links disappeared that day, so the last list used is the one of 29 April 2026.
+## Where it falls short
 
-## Sources
+- **Most flags are false alarms.** Of 745 homes flagged, 81 had a new fine and 664 did not.
+- **Most fined homes are missed.** 301 of the 382 were not flagged. Every ranking we tried missed at least three in four.
+- **On all homes, LightGBM is better.** Once homes with a recent fine are included, it ranks them more accurately than TabPFN-Rel.
+- **This is one test date.** On five earlier dates our ranking also beat the stars in total, but on two of them only just.
+- **Owner lists are imperfect.** They may be incomplete, and the official form changed in May 2026, so we used the last list from before the change.
+- **A fine is not a measure of care.** It also depends on how each state inspects. "Flagged" means more likely to show a new fine, and nothing more.
 
-- [CMS nursing home archives](https://data.cms.gov/provider-data/archived-data/nursing-homes), public domain.
-- [careratings-open-data](https://github.com/watch-digital/careratings-open-data) (MIT) reads the CMS files across their
-  renamed columns.
+That is why this ranking is a reason to ask a question, never a verdict. It is also why the demo names no home and no owner.
+
+## Beyond nursing homes
+
+The recipe works on any public record that arrives late and is spread over several files. Restaurant inspections, product recalls and workplace safety reports all come to mind. Date each fact by the day the public could see it, link the files, write down the rules, then test once.
+
+## Try it yourself
+
+- **In one minute:** open the [demo](docs/index.html).
+- **On your own computer:** follow the [step-by-step tutorial](docs/tutorial.md). It starts with a quick check of our results, no account needed.
+- **For the full method and every number:** read the [technical appendix](docs/appendix.md).
+
+## Credits
+
+- Data: [nursing home archives](https://data.cms.gov/provider-data/archived-data/nursing-homes) of the Centers for Medicare & Medicaid Services (CMS), public domain.
+- File reader: [careratings-open-data](https://github.com/watch-digital/careratings-open-data), MIT license.
+- Model: TabPFN-Rel, by Prior Labs.
+
+Built for Advent of TabPFN-4, Door 15, the TabPFN-Rel Challenge. The code is under the [MIT license](LICENSE).
