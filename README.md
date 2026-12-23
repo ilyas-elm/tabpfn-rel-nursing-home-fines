@@ -63,8 +63,8 @@ What each linked table brings, by removing one at a time, with its latest values
 | Chains and their fines | 0.0000 | −0.0012 to 0.0011 | −1 | −15 to 14 |
 
 The home's own records do nearly all the work. The owner link moves the score a little, too little to change who gets
-flagged. Homes in this group have no recent fine, and the stars already include past fines and inspections, so a small
-loss for "own fines" does not mean that fines do not matter.
+flagged. By definition nobody in this group has a recent fine, so the small loss for "own fines" says nothing about
+homes that were fined lately.
 
 `make results` recomputes all of this, with more groups, from the saved predictions.
 ## Rebuild the data
