@@ -22,7 +22,7 @@ So we asked: could the records that *were* public that day have pointed to these
 
 Imagine choosing a nursing home for your mother. You look it up on the official website. No recent fines, decent stars. You feel reassured.
 
-What the page cannot tell you is that fines arrive late. Typically, about five months pass between an inspection and the day its fine becomes public. During that time, the record looks quiet.
+What the page cannot tell you is that fines arrive late. Typically, about five months pass between an inspection and the day its fine becomes public. During that time, the fine does not show.
 
 The clues are not secret. They are scattered: inspections in one file, ratings in another, fines in a third, owners in a fourth. And one company can own ten homes under ten different names, with nothing on the front door to tell you.
 
@@ -61,15 +61,15 @@ The rival was serious too. **LightGBM** is a widely used prediction tool, and it
 
 The project is named after a hunch: if an owner's other homes were fined, this one could be next.
 
-It is a good story. The data did not support it.
+It is a good story. The data gave it only faint support.
 
 To test the hunch, we took the records away one at a time and measured what the ranking lost. Look at the picture again: each line is as thick as that loss. Without the inspections, the ranking suffers. Without the owners, it hardly notices.
 
-We could have hidden this. We think it is the most useful thing we learned: **to know what may come next for a home, read its own file before you look up its owner.** Linked tables made that easy to test. Remove one table, run again, compare.
+That may be the most useful thing we learned: **to know what may come next for a home, read its own file before you look up its owner.** Linked tables made that easy to test. Remove one table, run again, compare.
 
 ## Why you can trust these numbers
 
-Predicting the past is easy if you peek. So we made peeking impossible, then checked.
+Predicting the past is easy if you peek. So we ruled out peeking, then checked.
 
 - **We only used what the public could see.** Every fact carries the date of the first official file that showed it. The date printed on a fine is the inspection date, months before anyone outside could know.
 - **We tested for leaks.** We hide all the later files, rebuild everything, and require every earlier row to be identical. The check is set to run each time the code changes.
@@ -89,7 +89,7 @@ That is why this ranking is a reason to ask a question, never a verdict. It is a
 
 ## Beyond nursing homes
 
-The recipe works on any public record that arrives late and is spread over several files. Restaurant inspections, product recalls and workplace safety reports all come to mind. Date each fact by the day the public could see it, link the files, write down the rules, then test once.
+We only tested nursing homes, but the recipe could suit any public record that arrives late and is spread over several files: restaurant inspections, product recalls, workplace safety reports. Date each fact by the day the public could see it, link the files, write down the rules, then test once.
 
 ## Try it yourself
 
