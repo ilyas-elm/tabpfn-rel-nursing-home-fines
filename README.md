@@ -6,6 +6,8 @@
 
 **▶ [Try the demo](https://ilyas-elm.github.io/tabpfn-rel-nursing-home-fines/).** Pick a real home, meet its owner's other homes, then see what happened next. It takes one minute, and we kept the cases we got wrong.
 
+**▶ [Watch the video](https://ilyas-elm.github.io/tabpfn-rel-nursing-home-fines/video.mp4)** (80 seconds, captions, no sound): the question, the tables, the task and the result.
+
 On 5 June 2026, 7,501 US nursing homes had a quiet record: no fine in three years, no serious problem in the past year. Over the next six months, 382 of them had a new fine made public.
 
 For 203 of those 382, **the inspection behind the fine had already taken place**. The public just could not see the fine yet.

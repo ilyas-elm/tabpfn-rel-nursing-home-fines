@@ -144,7 +144,7 @@ python -m sameowner.report results/backtest_predictions.csv.gz --group MAIN
 **The final test** refuses to run here, because its date has already been scored. That is deliberate: a final test that can be
 repeated is not final.
 
-## Rebuild the demo and the pictures
+## Rebuild the demo, the pictures and the video
 
 After level 3, with Google Chrome installed:
 

@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Scenes for the video</title>
+<style>
+:root {
+  --sky: #e6edf3; --panel: #f8fafc; --ink: #14273a; --soft: #4b6074; --line: #c3d0db;
+  --wall: #54779a; --fined: #c22f2f; --accent: #1f5f99;
+}
+* { box-sizing: border-box; margin: 0; }
+body {
+  background: var(--sky); color: var(--ink); overflow: hidden; height: 100vh; padding: 26px 32px;
+  font: 24px/1.35 "Avenir Next", Avenir, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+section { display: none; height: 100%; flex-direction: column; }
+body[data-scene="question"] .question, body[data-scene="tables"] .tables, body[data-scene="task"] .task,
+body[data-scene="helped"] .helped, body[data-scene="end"] .end { display: flex; }
+h1 { font-size: 40px; line-height: 1.15; letter-spacing: -.02em; }
+h2 { font-size: 34px; line-height: 1.2; letter-spacing: -.01em; margin-bottom: 6px; }
+.kicker { font-size: 20px; font-weight: 600; color: var(--accent); margin-bottom: 4px; }
+.red { color: var(--fined); }
+.soft { color: var(--soft); }
+.in { animation: rise .6s ease-out both; animation-delay: var(--at, 0s); }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+@keyframes show { from { opacity: 0; } }
+
+.question h1 { margin-bottom: 14px; }
+.question p:not(.kicker) { font-size: 27px; margin-bottom: 4px; }
+.question svg { width: 100%; margin-top: 16px; }
+.question .fined { animation: show .9s ease-out both 3.9s; }
+
+.picture { background: var(--panel); border-radius: 10px; margin-top: 14px; flex: 1; min-height: 0; display: flex; }
+.picture svg { width: 100%; height: 100%; }
+.picture svg > rect:first-of-type, .picture .note { display: none; }
+.captions { min-height: 68px; }
+.tables .part { animation: show .5s ease-out both; }
+.tables .link { stroke-width: 3px; stroke-dasharray: none; }
+.tables #inspections { animation-delay: .9s; } .tables #ratings { animation-delay: 1.5s; } .tables #fines { animation-delay: 2.1s; }
+.tables #owners { animation-delay: 2.9s; } .tables #chains { animation-delay: 3.7s; }
+.helped .link { animation: thicken 1.4s ease-in-out both .7s; }
+@keyframes thicken { from { stroke-width: 3px; stroke-dasharray: none; } }
+
+.task .line { position: relative; height: 250px; margin: 70px 0 40px; display: grid; grid-template-columns: 62% 38%; }
+.task .past, .task .next { padding: 34px 34px 0; font-size: 29px; line-height: 1.35; }
+.task .past { background: var(--wall); color: #fff; border-radius: 10px 0 0 10px; }
+.task .next { background: repeating-linear-gradient(135deg, var(--line) 0 8px, var(--panel) 8px 16px); border-radius: 0 10px 10px 0; }
+.task .next b, .task .next span { background: var(--panel); box-shadow: 0 0 0 5px var(--panel); }
+.task .day { position: absolute; left: 62%; top: -44px; bottom: -14px; width: 5px; margin-left: -2px; background: var(--ink); }
+.task .day b { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 22px; }
+.task li { margin-bottom: 10px; font-size: 29px; }
+.task ul, .end ul { padding-left: 26px; }
+
+.end { justify-content: center; }
+.end li { font-size: 34px; margin-bottom: 16px; }
+.end ul { margin: 14px 0 40px; }
+.end h2 { font-size: 42px; }
+.end .last { font-size: 42px; font-weight: 700; margin-bottom: 14px; }
+.end .link-text { font-size: 30px; color: var(--accent); font-weight: 600; }
+</style>
+<body data-scene="question">
+
+<section class="question">
+  <p class="kicker">Same Owner, Different Name</p>
+  <h1>On 5 June 2026, {{HOMES}} US nursing homes had a quiet record.</h1>
+  <p class="in" style="--at: 3.4s">Within six months, <b class="red">{{FINED}} of them</b> had a new fine made public.</p>
+  <p class="in" style="--at: 6.4s"><b>Could public records have pointed to them that day?</b></p>
+  <svg viewBox="{{FIELD}}"><path fill="#54779a" opacity=".55" d="{{ALL_SQUARES}}"/>
+    <g class="fined"><path fill="#e6edf3" d="{{FINED_SQUARES}}"/><path fill="#c22f2f" d="{{FINED_SQUARES}}"/></g></svg>
+</section>
+
+<section class="tables">
+  <p class="kicker">The tables</p>
+  <div class="captions">
+    <h2>Each home is linked to its inspections, ratings, fines, owners and chain.</h2>
+    <p class="in" style="--at: 5s">The usual way is to flatten all this by hand into one spreadsheet. TabPFN-Rel reads the linked tables.</p>
+  </div>
+  <div class="picture">{{TABLES}}</div>
+</section>
+
+<section class="task">
+  <p class="kicker">The task</p>
+  <h2>Which homes will show a new fine in the next 180 days?</h2>
+  <div class="line">
+    <div class="past"><b>What the model may read</b><br>Everything the public could see by that day</div>
+    <div class="next"><b>The next 180 days</b><br><span>Hidden until the test</span></div>
+    <div class="day"><b>5 June 2026</b></div>
+  </div>
+  <ul>
+    <li class="in" style="--at: 1.6s">The rules were written down before the test.</li>
+    <li class="in" style="--at: 2.6s">The test was run once.</li>
+  </ul>
+</section>
+
+<section class="helped">
+  <p class="kicker">What helped</p>
+  <div class="captions">
+    <h2>The home’s own inspections and ratings did nearly all the work.</h2>
+    <p class="in" style="--at: 2.6s">The thicker the line, the more it helped. The owner, our original idea, barely did.</p>
+  </div>
+  <div class="picture">{{TABLES}}</div>
+</section>
+
+<section class="end">
+  <p class="kicker">Same Owner, Different Name</p>
+  <h2>Where it falls short</h2>
+  <ul>
+    <li>{{FALSE_ALARMS}} of the {{FLAGGED}} homes flagged had no new fine.</li>
+    <li class="in" style="--at: 1.4s">{{MISSED}} of the {{FINED}} homes later fined were not flagged.</li>
+  </ul>
+  <p class="last in" style="--at: 3.4s">A reason to ask a question, never a verdict.</p>
+  <p class="link-text in" style="--at: 4.2s">{{LINK}}</p>
+</section>
+</body>
+</html>
