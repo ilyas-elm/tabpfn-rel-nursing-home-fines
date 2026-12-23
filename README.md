@@ -36,8 +36,8 @@ ranked above one that is not; 0.5 is a coin flip.
   model again shifts the score by up to 0.008.
 
 **Where it did not help.** Among all 14,739 homes, including those with a recent fine, LightGBM ranks better than
-TabPFN-Rel: 0.812 against 0.802, a gap of 0.0099 (0.0049 to 0.0150). Among quiet homes, four in five of those later fined
-are not in the riskiest 10% of any ranking here.
+TabPFN-Rel: 0.812 against 0.802, a gap of 0.0099 (0.0049 to 0.0150). Among quiet homes, every ranking here
+misses at least three in four of the homes later fined.
 
 ## Fixed before the final test
 
