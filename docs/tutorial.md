@@ -11,8 +11,8 @@ Four levels, from one minute to a full afternoon. Stop wherever you like: each l
 
 ## 1. Look
 
-The demo is a single file, [index.html](index.html). GitHub shows its code instead of the page, so download the file (the
-download button is at the top right of the code) and double-click it. It works offline.
+Open the [demo](https://ilyas-elm.github.io/tabpfn-rel-nursing-home-fines/). It is a single file, [index.html](index.html): download it if you want to
+use it offline.
 
 1. **Pick a home.** Twelve are offered, each with a quiet record on 5 June 2026.
 2. **Press the blue button** to move through the four steps: its own record, its owner's other homes, how it was ranked,
@@ -29,12 +29,11 @@ against the official files, open the table under the street: it gives the CMS nu
 You need [Python](https://www.python.org/downloads/) 3.11 or 3.12 and [Git](https://git-scm.com/downloads). No account, no
 data to download: our predictions are saved in the project.
 
-**Get the project.** On its GitHub page, press the green **Code** button and copy the address. Then, in a terminal, with that
-address in place of `ADDRESS`:
+**Get the project.** In a terminal:
 
 ```bash
-git clone ADDRESS same-owner-different-name
-cd same-owner-different-name
+git clone https://github.com/ilyas-elm/tabpfn-rel-nursing-home-fines
+cd tabpfn-rel-nursing-home-fines
 ```
 
 **Install it** in its own space, so that nothing else on your computer changes:

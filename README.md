@@ -4,7 +4,7 @@
 
 ![The demo: a nursing home with a quiet record, its owner's other homes, how it was ranked on 5 June 2026, and what happened six months later. One ranking was right, one was wrong, then the overall result.](docs/demo.gif)
 
-**▶ [Try the demo](docs/index.html).** Pick a real home, meet its owner's other homes, then see what happened next. It takes one minute, and we kept the cases we got wrong.
+**▶ [Try the demo](https://ilyas-elm.github.io/tabpfn-rel-nursing-home-fines/).** Pick a real home, meet its owner's other homes, then see what happened next. It takes one minute, and we kept the cases we got wrong.
 
 On 5 June 2026, 7,501 US nursing homes had a quiet record: no fine in three years, no serious problem in the past year. Over the next six months, 382 of them had a new fine made public.
 
@@ -93,7 +93,7 @@ We only tested nursing homes, but the recipe could suit any public record that a
 
 ## Try it yourself
 
-- **In one minute:** open the [demo](docs/index.html).
+- **In one minute:** open the [demo](https://ilyas-elm.github.io/tabpfn-rel-nursing-home-fines/).
 - **On your own computer:** follow the [step-by-step tutorial](docs/tutorial.md). It starts with a quick check of our results, no account needed.
 - **For the full method and every number:** read the [technical appendix](docs/appendix.md).
 
