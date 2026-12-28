@@ -17,7 +17,7 @@ So we asked: could the records that *were* public that day have pointed to these
 ## The answer in three lines
 
 - **Yes, and better than the official stars.** When each flags one home in ten, our ranking finds 81 of the 382. The stars find 51.
-- **The clue we were betting on turned out to be weak.** Knowing the owner's other homes improves the ranking a little, but finds no extra homes.
+- **The clue we were betting on is real, but not new.** Fines at an owner's other homes do point to risk, but the home's own record already shows it. Knowing the owner finds no extra homes.
 - **The best clues were in the home's own file**: its inspections, ratings and staffing, linked together and read as one story.
 
 ## Why it matters
@@ -63,9 +63,13 @@ The rival was serious too. **LightGBM** is a widely used prediction tool, and it
 
 The project is named after a hunch: if an owner's other homes were fined, this one could be next.
 
-It is a good story. The data gave it only faint support.
+**The hunch was right. It just told us almost nothing new.**
 
-To test the hunch, we took the records away one at a time and measured what the ranking lost. Look at the picture again: each line is as thick as that loss. Without the inspections, the ranking suffers. Without the owners, it hardly notices.
+On earlier dates, quiet homes whose owner had many other fined homes were 1.7 times as likely to get a new fine as homes whose owner had none. That looks like a strong clue.
+
+But those homes already looked riskier in their own inspections, ratings and staffing. Compare homes with the same risk on their own record, and the gap almost disappears. The owner mostly repeats what the home's own file already says.
+
+A second test agrees. We took the records away one at a time and measured what the ranking lost. Look at the picture again: each line is as thick as that loss. Without the inspections, the ranking suffers. Without the owners, it hardly notices.
 
 That may be the most useful thing we learned: **to know what may come next for a home, read its own file before you look up its owner.** Linked tables made that easy to test. Remove one table, run again, compare.
 

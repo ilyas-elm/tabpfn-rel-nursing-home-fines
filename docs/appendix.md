@@ -5,7 +5,8 @@ The method and every number behind the [README](../README.md). To run the projec
 
 **On this page:** [the question](#the-question) · [the data](#the-data) · [how facts are dated](#how-facts-are-dated) ·
 [the models](#the-models) · [fixed before the final test](#fixed-before-the-final-test) ·
-[the final test](#the-final-test) · [five earlier dates](#on-five-earlier-dates) · [limits](#limits) ·
+[the final test](#the-final-test) · [five earlier dates](#on-five-earlier-dates) ·
+[why the owner barely helped](#why-the-owner-barely-helped) · [limits](#limits) ·
 [where the README's other figures come from](#where-the-readmes-other-figures-come-from)
 
 ## The question
@@ -154,6 +155,26 @@ flagged. By definition nobody in this group has a recent fine, so the small loss
 homes that were fined lately.
 
 `make results` recomputes all of this, with more groups, from the saved predictions.
+
+## Why the owner barely helped
+
+This was done after the final test, to explain its result, on the five earlier dates only. It changes no figure above.
+
+We compare quiet homes whose owner had over 30% of its other homes fined in the past year (6,879 rows, 8.5% with a new fine)
+with those whose owner had none (4,355 rows, 5.0%). How many times more often did a new fine follow?
+
+| Comparing | Times more often | 95% interval |
+|---|---|---|
+| Any quiet homes | 1.71 | 1.44 to 2.03 |
+| Homes in the same state, on the same date | 1.40 | 1.18 to 1.66 |
+| Homes with the same risk on their own record, by TabPFN-Rel | 1.07 | 0.91 to 1.25 |
+| Homes with the same risk on their own record, by LightGBM | 1.09 | 0.93 to 1.27 |
+
+The clue is real, but most of it is already in the home's own record and its state. What remains is too small to tell from zero.
+Also, for 32% of quiet homes no other home with the same owner is known.
+
+"The same risk" means the same twentieth of the ranking on that date, by a model that sees no other home. This shows what goes
+together, not what causes a fine. After `make data`, `python -m sameowner.owner_clue` recomputes the table.
 
 ## Limits
 
